@@ -4,6 +4,8 @@ export type LevelRow = 5 | 9 | 13 | 17;
 
 export const LEVELS: readonly LevelRow[] = [5, 9, 13, 17];
 
+export const SLOTS: Record<LevelRow, number> = { 5: 2, 9: 2, 13: 1, 17: 1 };
+
 export interface Facility {
   readonly name: string;
   readonly source: SourceId;
@@ -41,12 +43,13 @@ export interface Hero {
   id: string;
   name: string;
   heroClass: HeroClass;
-  choices: Record<LevelRow, string | null>;
+  choices: Record<LevelRow, string[]>;
 }
 
 export interface CellRef {
   heroId: string;
   level: LevelRow;
+  slot: number;
 }
 
 export interface AppState {

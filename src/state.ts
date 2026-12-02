@@ -1,7 +1,7 @@
 import { classFits, MULTIPLE_ALLOWED } from './data/classRules';
 import { FACILITIES } from './data/facilities.gen';
 import { LEVEL_GATES } from './data/levelGates';
-import { LEVELS, type AppState, type Facility, type Hero, type HeroClass, type LevelRow, type SourceId } from './types';
+import { LEVELS, SLOTS, type AppState, type Facility, type Hero, type HeroClass, type LevelRow, type SourceId } from './types';
 
 export const STORAGE_KEY = 'bastions-planner-v1';
 export const SOURCES: readonly SourceId[] = ["DMG'24", 'AU', 'EFA', 'FRHoF', 'RHW'];
@@ -37,7 +37,7 @@ export function newHero(): Hero {
     id: 'h' + String(heroSeq),
     name: 'Герой ' + String(heroSeq),
     heroClass: '',
-    choices: { 5: null, 9: null, 13: null, 17: null },
+    choices: { 5: [], 9: [], 13: [], 17: [] },
   };
 }
 
@@ -55,10 +55,16 @@ export function facilityByName(name: string): Facility | undefined {
 }
 
 function normalizeHero(raw: Partial<Hero> | undefined, index: number): Hero {
-  const choices: Hero['choices'] = { 5: null, 9: null, 13: null, 17: null };
+  const choices: Hero['choices'] = { 5: [], 9: [], 13: [], 17: [] };
   for (const level of LEVELS) {
-    const value = raw?.choices?.[level];
-    if (typeof value === 'string' && BY_NAME.has(value)) choices[level] = value;
+    const rawValue = raw?.choices?.[level];
+    let names: string[] = [];
+    if (typeof rawValue === 'string') {
+      names = [rawValue];
+    } else if (Array.isArray(rawValue)) {
+      names = rawValue.filter((v): v is string => typeof v === 'string');
+    }
+    choices[level] = names.filter((n) => BY_NAME.has(n)).slice(0, SLOTS[level]);
   }
   const rawClass = raw?.heroClass;
   return {
@@ -89,9 +95,13 @@ export function loadState(storage: Storage): AppState {
       sel !== undefined &&
       typeof sel.heroId === 'string' &&
       LEVELS.includes(sel.level) &&
+      typeof sel.slot === 'number' &&
+      Number.isInteger(sel.slot) &&
+      sel.slot >= 0 &&
+      sel.slot < SLOTS[sel.level] &&
       heroes.some((h) => h.id === sel.heroId)
     ) {
-      selected = { heroId: sel.heroId, level: sel.level };
+      selected = { heroId: sel.heroId, level: sel.level, slot: sel.slot };
     }
     return { sources, heroes, selected };
   } catch {
@@ -107,34 +117,42 @@ export function saveState(storage: Storage, state: AppState): void {
   }
 }
 
-export function optionsForCell(state: AppState, heroId: string, level: LevelRow): Facility[] {
+export function optionsForLevel(state: AppState, heroId: string, level: LevelRow): Facility[] {
   const hero = state.heroes.find((h) => h.id === heroId);
   const list = FACILITIES.filter((f) => f.level <= level && state.sources[f.source]);
-  const current = hero === undefined ? null : hero.choices[level];
-  if (current !== null && !list.some((f) => f.name === current)) {
-    const facility = BY_NAME.get(current);
-    if (facility !== undefined) list.push(facility);
+  if (hero === undefined) return list;
+  for (const name of hero.choices[level]) {
+    if (!list.some((f) => f.name === name)) {
+      const facility = BY_NAME.get(name);
+      if (facility !== undefined) list.push(facility);
+    }
   }
   return list;
 }
 
-export function hasClassConflict(state: AppState, heroId: string, level: LevelRow): boolean {
+export function slotConflict(state: AppState, heroId: string, level: LevelRow, slot: number): boolean {
   const hero = state.heroes.find((h) => h.id === heroId);
   if (hero === undefined) return false;
-  const name = hero.choices[level];
-  if (name === null) return false;
+  const name = hero.choices[level][slot];
+  if (name === undefined) return false;
   const facility = BY_NAME.get(name);
   if (facility === undefined) return false;
   return !classFits(hero.heroClass, facility.prerequisite);
 }
 
-export function isSelectedElsewhere(state: AppState, heroId: string, level: LevelRow): boolean {
+export function isSelectedElsewhere(state: AppState, heroId: string, level: LevelRow, slot: number): boolean {
   const hero = state.heroes.find((h) => h.id === heroId);
   if (hero === undefined) return false;
-  const name = hero.choices[level];
-  if (name === null || MULTIPLE_ALLOWED.includes(name)) return false;
+  const name = hero.choices[level][slot];
+  if (name === undefined || MULTIPLE_ALLOWED.includes(name)) return false;
   return state.heroes.some((h) =>
-    LEVELS.some((lv) => (h.id !== heroId || lv !== level) && h.choices[lv] === name),
+    LEVELS.some((lv) => {
+      const choices = h.choices[lv];
+      for (let i = 0; i < choices.length; i += 1) {
+        if (choices[i] === name && (h.id !== heroId || lv !== level || i !== slot)) return true;
+      }
+      return false;
+    }),
   );
 }
 
@@ -142,14 +160,17 @@ export function gatesAtLevel(state: AppState, heroId: string, level: LevelRow): 
   const hero = state.heroes.find((h) => h.id === heroId);
   if (hero === undefined) return [];
   const result: GateEntry[] = [];
+  const seen = new Set<string>();
   for (const chosenLevel of LEVELS) {
     if (chosenLevel >= level) continue;
-    const name = hero.choices[chosenLevel];
-    if (name === null) continue;
-    const gates = LEVEL_GATES[name];
-    if (gates === undefined) continue;
-    for (const gate of gates) {
-      if (gate.level === level) result.push({ facility: name, text: gate.text });
+    for (const name of hero.choices[chosenLevel]) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const gates = LEVEL_GATES[name];
+      if (gates === undefined) continue;
+      for (const gate of gates) {
+        if (gate.level === level) result.push({ facility: name, text: gate.text });
+      }
     }
   }
   return result;

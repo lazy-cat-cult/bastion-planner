@@ -1,7 +1,7 @@
 import { classFits } from './data/classRules';
 import { LEVEL_GATES } from './data/levelGates';
-import { CLASSES, SOURCES, facilityByName, gatesAtLevel, hasClassConflict, isSelectedElsewhere, optionsForCell } from './state';
-import { LEVELS, type AppState, type Hero, type LevelRow } from './types';
+import { CLASSES, SOURCES, facilityByName, gatesAtLevel, isSelectedElsewhere, optionsForLevel, slotConflict } from './state';
+import { LEVELS, SLOTS, type AppState, type Hero, type LevelRow } from './types';
 
 export function render(app: HTMLElement, state: AppState): void {
   app.replaceChildren(renderTop(state), renderTable(state), renderLegend());
@@ -10,7 +10,8 @@ export function render(app: HTMLElement, state: AppState): void {
 export function renderCard(card: HTMLElement, state: AppState): void {
   const selected = state.selected;
   const hero = selected === null ? undefined : state.heroes.find((h) => h.id === selected.heroId);
-  const name = hero !== undefined && selected !== null ? hero.choices[selected.level] : null;
+  const name =
+    hero !== undefined && selected !== null ? hero.choices[selected.level][selected.slot] ?? null : null;
   const facility = name === null ? undefined : facilityByName(name);
   card.replaceChildren();
   if (facility === undefined) {
@@ -151,7 +152,12 @@ function renderTable(state: AppState): HTMLElement {
   for (const level of LEVELS) {
     const row = el('tr');
     const th = el('th', 'level');
-    th.textContent = 'Ур. ' + String(level);
+    th.append(document.createTextNode('Ур. ' + String(level)));
+    if (SLOTS[level] > 1) {
+      const hint = el('span', 'slots-hint');
+      hint.textContent = '×' + String(SLOTS[level]);
+      th.appendChild(hint);
+    }
     row.appendChild(th);
     for (const hero of state.heroes) row.appendChild(renderCell(state, hero, level));
     row.appendChild(el('td', 'spacer'));
@@ -167,32 +173,38 @@ function renderCell(state: AppState, hero: Hero, level: LevelRow): HTMLElement {
   const td = el('td', 'cell');
   td.dataset.hero = hero.id;
   td.dataset.level = String(level);
-  const choice = hero.choices[level];
-  const selected = state.selected;
-  if (selected !== null && selected.heroId === hero.id && selected.level === level) {
-    td.classList.add('selected');
+  const choices = hero.choices[level];
+  for (let slot = 0; slot < SLOTS[level]; slot += 1) {
+    const name = choices[slot] ?? null;
+    const slotDiv = el('div', 'slot');
+    const selected = state.selected;
+    if (selected !== null && selected.heroId === hero.id && selected.level === level && selected.slot === slot) {
+      slotDiv.classList.add('selected');
+    }
+    if (name !== null && slotConflict(state, hero.id, level, slot)) slotDiv.classList.add('invalid');
+    if (name !== null && isSelectedElsewhere(state, hero.id, level, slot)) slotDiv.classList.add('duplicate');
+    const select = document.createElement('select');
+    select.className = 'facility';
+    select.dataset.role = 'facility';
+    select.dataset.hero = hero.id;
+    select.dataset.level = String(level);
+    select.dataset.slot = String(slot);
+    const empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = '—';
+    empty.selected = name === null;
+    select.appendChild(empty);
+    for (const facility of optionsForLevel(state, hero.id, level)) {
+      const option = document.createElement('option');
+      option.value = facility.name;
+      const fits = classFits(hero.heroClass, facility.prerequisite);
+      option.textContent = facility.name + ' · ' + facility.source + (fits ? '' : ' *');
+      option.selected = name === facility.name;
+      select.appendChild(option);
+    }
+    slotDiv.appendChild(select);
+    td.appendChild(slotDiv);
   }
-  if (hasClassConflict(state, hero.id, level)) td.classList.add('invalid');
-  if (isSelectedElsewhere(state, hero.id, level)) td.classList.add('duplicate');
-  const select = document.createElement('select');
-  select.className = 'facility';
-  select.dataset.role = 'facility';
-  select.dataset.hero = hero.id;
-  select.dataset.level = String(level);
-  const empty = document.createElement('option');
-  empty.value = '';
-  empty.textContent = '—';
-  empty.selected = choice === null;
-  select.appendChild(empty);
-  for (const facility of optionsForCell(state, hero.id, level)) {
-    const option = document.createElement('option');
-    option.value = facility.name;
-    const fits = classFits(hero.heroClass, facility.prerequisite);
-    option.textContent = facility.name + ' · ' + facility.source + (fits ? '' : ' *');
-    option.selected = choice === facility.name;
-    select.appendChild(option);
-  }
-  td.appendChild(select);
   for (const gate of gatesAtLevel(state, hero.id, level)) {
     const div = el('div', 'gate');
     const span = el('span', 'gate-name');
@@ -206,6 +218,6 @@ function renderCell(state: AppState, hero: Hero, level: LevelRow): HTMLElement {
 function renderLegend(): HTMLElement {
   const legend = el('div', 'legend');
   legend.textContent =
-    'Красная рамка — строение недоступно классу героя. Жёлтая рамка — строение уже выбрано в другой ячейке. «*» — не подходит текущему классу.';
+    'Красная рамка — строение недоступно классу героя. Жёлтая рамка — строение уже выбрано в другой ячейке (у другого героя, в другом слоте или на другом уровне). «*» — не подходит текущему классу.';
   return legend;
 }

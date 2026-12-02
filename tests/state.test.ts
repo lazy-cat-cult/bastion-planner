@@ -6,12 +6,12 @@ import {
   STORAGE_KEY,
   defaultState,
   gatesAtLevel,
-  hasClassConflict,
   isSelectedElsewhere,
   loadState,
   newHero,
-  optionsForCell,
+  optionsForLevel,
   saveState,
+  slotConflict,
 } from '../src/state';
 import type { AppState, Hero, HeroClass, LevelRow, SourceId } from '../src/types';
 
@@ -33,16 +33,16 @@ function fakeStorage(): Storage {
   } as unknown as Storage;
 }
 
-function hero(id: string, heroClass: HeroClass, choices: Partial<Record<LevelRow, string | null>> = {}): Hero {
+function hero(id: string, heroClass: HeroClass, choices: Partial<Record<LevelRow, string[]>> = {}): Hero {
   return {
     id,
     name: id,
     heroClass,
     choices: {
-      5: choices[5] ?? null,
-      9: choices[9] ?? null,
-      13: choices[13] ?? null,
-      17: choices[17] ?? null,
+      5: choices[5] ?? [],
+      9: choices[9] ?? [],
+      13: choices[13] ?? [],
+      17: choices[17] ?? [],
     },
   };
 }
@@ -86,45 +86,57 @@ describe('classFits', () => {
   });
 });
 
-describe('hasClassConflict', () => {
+describe('slotConflict', () => {
   it('конфликт только при несовпадении класса', () => {
-    expect(hasClassConflict(stateWith([hero('h1', 'Cleric', { 5: 'Arcane Study' })]), 'h1', 5)).toBe(true);
-    expect(hasClassConflict(stateWith([hero('h1', 'Wizard', { 5: 'Arcane Study' })]), 'h1', 5)).toBe(false);
-    expect(hasClassConflict(stateWith([hero('h1', '', { 5: 'Arcane Study' })]), 'h1', 5)).toBe(false);
-    expect(hasClassConflict(stateWith([hero('h1', 'Fighter', { 5: 'Harper Hideout' })]), 'h1', 5)).toBe(false);
-    expect(hasClassConflict(stateWith([hero('h1', 'Cleric')]), 'h1', 5)).toBe(false);
+    expect(slotConflict(stateWith([hero('h1', 'Cleric', { 5: ['Arcane Study'] })]), 'h1', 5, 0)).toBe(true);
+    expect(slotConflict(stateWith([hero('h1', 'Wizard', { 5: ['Arcane Study'] })]), 'h1', 5, 0)).toBe(false);
+    expect(slotConflict(stateWith([hero('h1', '', { 5: ['Arcane Study'] })]), 'h1', 5, 0)).toBe(false);
+    expect(slotConflict(stateWith([hero('h1', 'Fighter', { 5: ['Harper Hideout'] })]), 'h1', 5, 0)).toBe(false);
+    expect(slotConflict(stateWith([hero('h1', 'Cleric')]), 'h1', 5, 0)).toBe(false);
+    expect(slotConflict(stateWith([hero('h1', 'Cleric', { 5: ['Arcane Study', 'Library'] })]), 'h1', 5, 1)).toBe(false);
+  });
+
+  it('несуществующий слот не конфликтует', () => {
+    expect(slotConflict(stateWith([hero('h1', 'Cleric', { 5: ['Arcane Study'] })]), 'h1', 5, 5)).toBe(false);
   });
 });
 
 describe('isSelectedElsewhere', () => {
   it('подсвечивает дубли у разных героев', () => {
-    const s = stateWith([hero('h1', '', { 5: 'Armory' }), hero('h2', '', { 5: 'Armory' })]);
-    expect(isSelectedElsewhere(s, 'h1', 5)).toBe(true);
-    expect(isSelectedElsewhere(s, 'h2', 5)).toBe(true);
+    const s = stateWith([hero('h1', '', { 5: ['Armory'] }), hero('h2', '', { 5: ['Armory'] })]);
+    expect(isSelectedElsewhere(s, 'h1', 5, 0)).toBe(true);
+    expect(isSelectedElsewhere(s, 'h2', 5, 0)).toBe(true);
   });
 
   it('не подсвечивает строения с допустимыми дублями', () => {
-    const s = stateWith([hero('h1', '', { 5: 'Garden', 9: 'Garden' })]);
-    expect(isSelectedElsewhere(s, 'h1', 5)).toBe(false);
-    expect(isSelectedElsewhere(s, 'h1', 9)).toBe(false);
+    const s = stateWith([hero('h1', '', { 5: ['Garden', 'Garden'] })]);
+    expect(isSelectedElsewhere(s, 'h1', 5, 0)).toBe(false);
+    expect(isSelectedElsewhere(s, 'h1', 5, 1)).toBe(false);
+  });
+
+  it('подсвечивает дубль в другом слоте того же уровня', () => {
+    const s = stateWith([hero('h1', '', { 5: ['Armory', 'Armory'] })]);
+    expect(isSelectedElsewhere(s, 'h1', 5, 0)).toBe(true);
+    expect(isSelectedElsewhere(s, 'h1', 5, 1)).toBe(true);
   });
 
   it('подсвечивает дубль у одного героя на разных уровнях', () => {
-    const s = stateWith([hero('h1', '', { 5: 'Armory', 9: 'Armory' })]);
-    expect(isSelectedElsewhere(s, 'h1', 5)).toBe(true);
-    expect(isSelectedElsewhere(s, 'h1', 9)).toBe(true);
+    const s = stateWith([hero('h1', '', { 5: ['Armory'], 9: ['Armory'] })]);
+    expect(isSelectedElsewhere(s, 'h1', 5, 0)).toBe(true);
+    expect(isSelectedElsewhere(s, 'h1', 9, 0)).toBe(true);
   });
 
   it('одиночный выбор не подсвечивается', () => {
-    const s = stateWith([hero('h1', '', { 5: 'Armory' }), hero('h2', '', { 5: 'Garden' })]);
-    expect(isSelectedElsewhere(s, 'h1', 5)).toBe(false);
-    expect(isSelectedElsewhere(s, 'h2', 5)).toBe(false);
+    const s = stateWith([hero('h1', '', { 5: ['Armory', 'Library'] }), hero('h2', '', { 5: ['Garden'] })]);
+    expect(isSelectedElsewhere(s, 'h1', 5, 0)).toBe(false);
+    expect(isSelectedElsewhere(s, 'h1', 5, 1)).toBe(false);
+    expect(isSelectedElsewhere(s, 'h2', 5, 0)).toBe(false);
   });
 });
 
 describe('gatesAtLevel', () => {
   it('показывает гейты строго выше уровня выбора', () => {
-    const s = stateWith([hero('h1', '', { 5: 'Harper Hideout' })]);
+    const s = stateWith([hero('h1', '', { 5: ['Harper Hideout'] })]);
     expect(gatesAtLevel(s, 'h1', 5)).toEqual([]);
     expect(gatesAtLevel(s, 'h1', 9)).toHaveLength(1);
     expect(gatesAtLevel(s, 'h1', 13)).toHaveLength(1);
@@ -133,54 +145,96 @@ describe('gatesAtLevel', () => {
   });
 
   it('гейт уровня самого выбора скрыт', () => {
-    const s = stateWith([hero('h1', '', { 9: 'Storehouse' })]);
+    const s = stateWith([hero('h1', '', { 9: ['Storehouse'] })]);
     expect(gatesAtLevel(s, 'h1', 9)).toEqual([]);
     expect(gatesAtLevel(s, 'h1', 13)).toHaveLength(1);
     expect(gatesAtLevel(s, 'h1', 17)).toHaveLength(1);
   });
+
+  it('собирает гейты из обоих слотов и не дублирует одинаковые строения', () => {
+    const two = stateWith([hero('h1', '', { 5: ['Storehouse', 'Arcane Study'] })]);
+    expect(gatesAtLevel(two, 'h1', 9)).toHaveLength(2);
+    const dup = stateWith([hero('h1', '', { 5: ['Harper Hideout', 'Harper Hideout'] })]);
+    expect(gatesAtLevel(dup, 'h1', 9)).toHaveLength(1);
+  });
 });
 
-describe('optionsForCell', () => {
+describe('optionsForLevel', () => {
   it('фильтрует по уровню строки', () => {
     const s = stateWith([hero('h1', '')]);
-    const options = optionsForCell(s, 'h1', 5);
+    const options = optionsForLevel(s, 'h1', 5);
     expect(options.every((f) => f.level <= 5)).toBe(true);
     expect(options).toHaveLength(FACILITIES.filter((f) => f.level <= 5).length);
-    expect(optionsForCell(s, 'h1', 17)).toHaveLength(FACILITIES.length);
+    expect(optionsForLevel(s, 'h1', 17)).toHaveLength(FACILITIES.length);
   });
 
-  it('фильтрует по источникам, сохраняя текущий выбор', () => {
-    const s = stateWith([hero('h1', '', { 5: 'Arcane Study' })], { "DMG'24": false });
-    const options = optionsForCell(s, 'h1', 5);
+  it('фильтрует по источникам, сохраняя текущие выборы', () => {
+    const s = stateWith([hero('h1', '', { 5: ['Arcane Study', 'Armory'] })], { "DMG'24": false });
+    const options = optionsForLevel(s, 'h1', 5);
     expect(options.some((f) => f.name === 'Arcane Study')).toBe(true);
-    expect(options.some((f) => f.name === 'Armory')).toBe(false);
+    expect(options.some((f) => f.name === 'Armory')).toBe(true);
+    expect(options.some((f) => f.name === 'Gaming Hall')).toBe(false);
   });
 });
 
 describe('персистентность', () => {
-  it('defaultState: 4 героя, все источники включены', () => {
+  it('defaultState: 4 героя, пустые выборы, все источники включены', () => {
     const s = defaultState();
     expect(s.heroes).toHaveLength(4);
     expect(s.heroes.map((h) => h.id)).toEqual(['h1', 'h2', 'h3', 'h4']);
+    expect(s.heroes.every((h) => LEVELS_EMPTY(h.choices))).toBe(true);
     expect(Object.values(s.sources).every(Boolean)).toBe(true);
   });
 
   it('round-trip сохраняет состояние', () => {
     const storage = fakeStorage();
     const s = stateWith(
-      [hero('h1', 'Wizard', { 5: 'Arcane Study' }), hero('h2', 'Fighter', { 9: 'Garden' })],
+      [hero('h1', 'Wizard', { 5: ['Arcane Study', 'Armory'] }), hero('h2', 'Fighter', { 9: ['Garden'] })],
       { AU: false },
     );
-    s.selected = { heroId: 'h2', level: 9 };
+    s.selected = { heroId: 'h2', level: 9, slot: 0 };
     saveState(storage, s);
     const loaded = loadState(storage);
     expect(loaded.heroes).toHaveLength(2);
     expect(loaded.heroes[0]?.name).toBe('h1');
     expect(loaded.heroes[0]?.heroClass).toBe('Wizard');
-    expect(loaded.heroes[0]?.choices[5]).toBe('Arcane Study');
-    expect(loaded.heroes[1]?.choices[9]).toBe('Garden');
+    expect(loaded.heroes[0]?.choices[5]).toEqual(['Arcane Study', 'Armory']);
+    expect(loaded.heroes[1]?.choices[9]).toEqual(['Garden']);
     expect(loaded.sources.AU).toBe(false);
-    expect(loaded.selected).toEqual({ heroId: 'h2', level: 9 });
+    expect(loaded.selected).toEqual({ heroId: 'h2', level: 9, slot: 0 });
+  });
+
+  it('мигрирует старый формат (строка/null) в массивы', () => {
+    const storage = fakeStorage();
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        heroes: [{ id: 'x1', name: 'Старый', heroClass: 'Wizard', choices: { 5: 'Armory', 9: null } }],
+      }),
+    );
+    const loaded = loadState(storage);
+    expect(loaded.heroes[0]?.choices[5]).toEqual(['Armory']);
+    expect(loaded.heroes[0]?.choices[9]).toEqual([]);
+  });
+
+  it('обрезает лишние слоты и отбрасывает неизвестные строения', () => {
+    const storage = fakeStorage();
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        heroes: [
+          {
+            id: 'x1',
+            name: 'Жадный',
+            heroClass: '',
+            choices: { 5: ['Armory', 'Garden', 'Library'], 9: ['Armory', 'Not A Facility'] },
+          },
+        ],
+      }),
+    );
+    const loaded = loadState(storage);
+    expect(loaded.heroes[0]?.choices[5]).toEqual(['Armory', 'Garden']);
+    expect(loaded.heroes[0]?.choices[9]).toEqual(['Armory']);
   });
 
   it('пустое хранилище и битый JSON дают дефолт', () => {
@@ -192,18 +246,19 @@ describe('персистентность', () => {
     expect(loaded.sources["DMG'24"]).toBe(true);
   });
 
-  it('отбрасывает неизвестные строения и классы', () => {
+  it('отбрасывает неизвестный класс и выбранный слот вне диапазона', () => {
     const storage = fakeStorage();
     storage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        heroes: [{ id: 'x1', name: 'Мистик', heroClass: 'Psion', choices: { 5: 'Not A Facility' } }],
+        heroes: [{ id: 'x1', name: 'Мистик', heroClass: 'Psion', choices: { 5: ['Armory'] } }],
+        selected: { heroId: 'x1', level: 5, slot: 5 },
       }),
     );
     const loaded = loadState(storage);
-    expect(loaded.heroes[0]?.name).toBe('Мистик');
     expect(loaded.heroes[0]?.heroClass).toBe('');
-    expect(loaded.heroes[0]?.choices[5]).toBeNull();
+    expect(loaded.heroes[0]?.choices[5]).toEqual(['Armory']);
+    expect(loaded.selected).toBeNull();
   });
 
   it('id новых героев не конфликтуют с загруженными', () => {
@@ -211,7 +266,7 @@ describe('персистентность', () => {
     storage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        heroes: [{ id: 'h7', name: 'А', heroClass: 'Bard', choices: { 5: null, 9: null, 13: null, 17: null } }],
+        heroes: [{ id: 'h7', name: 'А', heroClass: 'Bard', choices: { 5: [], 9: [], 13: [], 17: [] } }],
       }),
     );
     const loaded = loadState(storage);
@@ -219,3 +274,7 @@ describe('персистентность', () => {
     expect(newHero().id).not.toBe('h7');
   });
 });
+
+function LEVELS_EMPTY(choices: Record<number, string[]>): boolean {
+  return [5, 9, 13, 17].every((lv) => choices[lv] !== undefined && choices[lv].length === 0);
+}

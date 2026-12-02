@@ -43,11 +43,13 @@ th.add-col { white-space: nowrap; }
 .remove-hero { padding: 3px 9px; }
 
 td.cell { min-width: 230px; background: #fff; border-right: 1px solid var(--border); }
-td.cell.invalid { border: 2px solid var(--invalid); }
-td.cell.duplicate { box-shadow: inset 0 0 0 2px var(--duplicate); }
-td.cell.invalid.duplicate { border: 2px solid var(--invalid); box-shadow: inset 0 0 0 2px var(--duplicate); }
-td.cell.selected { background: var(--selected-bg); }
+.slot { padding: 2px; margin-bottom: 5px; border: 2px solid transparent; }
+.slot.invalid { border-color: var(--invalid); }
+.slot.duplicate { box-shadow: inset 0 0 0 2px var(--duplicate); }
+.slot.invalid.duplicate { border-color: var(--invalid); box-shadow: inset 0 0 0 2px var(--duplicate); }
+.slot.selected { background: var(--selected-bg); }
 select.facility { width: 100%; font: inherit; padding: 3px 6px; }
+.slots-hint { color: var(--muted); font-weight: normal; margin-left: 4px; }
 .gate { font-size: 0.85rem; color: #37474f; background: var(--gate-bg); border-left: 3px solid #90a4ae; padding: 3px 7px; margin-top: 5px; }
 .gate-name { font-weight: 600; }
 td.spacer { border-right: none; }

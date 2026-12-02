@@ -1,5 +1,6 @@
 import { defaultState, loadState, newHero, saveState } from './state';
 import { render, renderCard } from './render';
+import { LEVELS, SLOTS } from './types';
 import type { AppState, HeroClass, LevelRow, SourceId } from './types';
 
 const storage = window.localStorage;
@@ -48,11 +49,21 @@ app.addEventListener('change', (ev) => {
     const select = target as HTMLSelectElement;
     const heroId = select.dataset.hero as string;
     const level = Number(select.dataset.level) as LevelRow;
+    const slot = Number(select.dataset.slot);
     const name = select.value === '' ? null : select.value;
     update((s) => {
       const hero = s.heroes.find((h) => h.id === heroId);
-      if (hero !== undefined) hero.choices[level] = name;
-      s.selected = { heroId, level };
+      if (hero !== undefined) {
+        const current = hero.choices[level];
+        if (name === null) {
+          current.splice(slot, 1);
+        } else {
+          while (current.length < slot) current.push('');
+          current[slot] = name;
+          hero.choices[level] = current.filter((n) => n !== '');
+        }
+      }
+      s.selected = { heroId, level, slot };
     });
   }
 });
@@ -96,8 +107,15 @@ app.addEventListener('focusin', (ev) => {
   if (target.dataset.role !== 'facility') return;
   const heroId = target.dataset.hero as string;
   const level = Number(target.dataset.level) as LevelRow;
-  if (state.heroes.some((h) => h.id === heroId) && [5, 9, 13, 17].includes(level)) {
-    state.selected = { heroId, level };
+  const slot = Number(target.dataset.slot);
+  if (
+    state.heroes.some((h) => h.id === heroId) &&
+    LEVELS.includes(level) &&
+    Number.isInteger(slot) &&
+    slot >= 0 &&
+    slot < SLOTS[level]
+  ) {
+    state.selected = { heroId, level, slot };
     renderCard(card, state);
   }
 });
