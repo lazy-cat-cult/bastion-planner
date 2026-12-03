@@ -43,17 +43,17 @@ button { font: inherit; cursor: pointer; }
 .shared-summary { color: var(--muted); font-size: 0.88rem; }
 
 .table-wrap { max-width: 1440px; margin: 0 auto; overflow-x: auto; }
-table.plan { border-collapse: separate; border-spacing: 0; }
+table.plan { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; }
 table.plan th, table.plan td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
 thead th { position: sticky; top: 0; background: var(--panel); z-index: 2; }
 th.corner, th.level { position: sticky; left: 0; background: var(--panel); z-index: 1; }
 thead th.corner { z-index: 3; }
-th.corner { min-width: 64px; }
-th.level { min-width: 56px; font-weight: 600; white-space: nowrap; }
-th.add-col { white-space: nowrap; }
+th.corner { width: 64px; }
+th.level { font-weight: 600; white-space: nowrap; }
+th.add-col { width: 96px; white-space: nowrap; }
 .add-hero { padding: 4px 10px; }
 
-.hero-head { min-width: 240px; }
+.hero-head { width: auto; }
 .hero-name, .bastion-name { display: block; width: 100%; margin-bottom: 5px; font: inherit; padding: 3px 6px; }
 .bastion-name { font-size: 0.9rem; color: var(--muted); }
 .controls { display: flex; gap: 5px; }
@@ -61,7 +61,7 @@ th.add-col { white-space: nowrap; }
 .hero-level { font: inherit; padding: 3px 2px; }
 .remove-hero { padding: 3px 9px; }
 
-td.cell { min-width: 240px; background: #fff; border-right: 1px solid var(--border); }
+td.cell { background: #fff; border-right: 1px solid var(--border); word-wrap: break-word; }
 td.cell.future { opacity: 0.55; }
 .slot { padding: 2px; margin-bottom: 5px; border: 2px solid transparent; }
 .slot.invalid { border-color: var(--invalid); }
