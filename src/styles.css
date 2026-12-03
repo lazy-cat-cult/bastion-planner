@@ -111,16 +111,13 @@ td.spacer { border-right: none; }
 .event-log { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
 .event-log li { font-size: 0.85rem; padding: 4px 0; border-bottom: 1px dashed var(--border); }
 
-#facility-card { max-width: 1440px; margin: 22px auto 0; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; }
-#facility-card.empty { border-style: dashed; color: var(--muted); }
-#facility-card h2 { margin: 0 0 10px; font-size: 1.15rem; }
-dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0 0 12px; font-size: 0.92rem; }
-dl.meta dt { color: var(--muted); }
-dl.meta dd { margin: 0; }
-.facility-text p { margin: 7px 0; line-height: 1.45; font-size: 0.95rem; }
-#facility-card h3 { margin: 14px 0 6px; font-size: 1rem; }
-ul.gates { margin: 0; padding-left: 18px; font-size: 0.92rem; }
-ul.gates li { margin: 3px 0; }
+.cell-card { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin: 4px 0 6px; font-size: 0.85rem; max-height: 320px; overflow-y: auto; }
+.cell-card h4 { margin: 0 0 6px; font-size: 0.9rem; }
+.cell-card .facts div { color: #37474f; margin: 1px 0; }
+.cell-card .facility-text p { margin: 6px 0; line-height: 1.4; font-size: 0.85rem; }
+.cell-card h5 { margin: 8px 0 4px; font-size: 0.85rem; }
+ul.gates { margin: 0; padding-left: 18px; font-size: 0.9rem; }
+ul.gates li { margin: 2px 0; }
 
 #dm-tools { max-width: 1440px; margin: 18px auto 0; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; }
 #dm-tools h2 { margin: 0 0 8px; font-size: 1.05rem; }

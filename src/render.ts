@@ -18,54 +18,32 @@ import {
   optionsForLevel,
   slotConflict,
 } from './state';
-import { LEVELS, SLOTS, type AppState, type Hero, type LevelRow } from './types';
+import { LEVELS, SLOTS, type AppState, type Facility, type Hero, type LevelRow } from './types';
 
 export function render(app: HTMLElement, state: AppState, openPanels: ReadonlySet<string>): void {
   app.replaceChildren(renderTop(state), renderTable(state), renderLegend(), renderPanels(state, openPanels));
 }
 
-export function renderCard(card: HTMLElement, state: AppState): void {
-  const selected = state.selected;
-  const hero = selected === null ? undefined : state.heroes.find((h) => h.id === selected.heroId);
-  const name =
-    hero !== undefined && selected !== null ? hero.choices[selected.level][selected.slot] ?? null : null;
-  const facility = name === null ? undefined : facilityByName(name);
-  card.replaceChildren();
-  if (facility === undefined) {
-    card.classList.add('empty');
-    const p = document.createElement('p');
-    p.textContent = 'Select a facility in the table to see its properties.';
-    card.appendChild(p);
-    return;
-  }
-  card.classList.remove('empty');
-  const h2 = document.createElement('h2');
-  h2.textContent = facility.name;
-  card.appendChild(h2);
-  const meta = document.createElement('dl');
-  meta.className = 'meta';
-  const spaceValue =
-    hero !== undefined && hero.enlarged.includes(facility.name)
-      ? facility.space + ' (enlarged)'
-      : facility.space;
+export function buildCellCard(facility: Facility, enlarged: boolean): HTMLElement {
+  const card = el('div', 'cell-card');
+  const h4 = el('h4');
+  h4.textContent = `${facility.name} · ${facility.source}, p. ${String(facility.page)}`;
+  card.appendChild(h4);
+  const facts = el('div', 'facts');
   const rows: [string, string][] = [
-    ['Source', facility.source + ', p. ' + String(facility.page)],
     ['Level', String(facility.level)],
-    ['Space', spaceValue],
+    ['Space', enlarged ? facility.space + ' (enlarged)' : facility.space],
     ['Hirelings', facility.hirelings],
-    ['Orders', facility.orders],
+    ['Order', facility.orders],
     ['Prerequisite', facility.prerequisite],
   ];
   for (const [term, value] of rows) {
-    const dt = document.createElement('dt');
-    dt.textContent = term;
-    const dd = document.createElement('dd');
-    dd.textContent = value;
-    meta.append(dt, dd);
+    const line = el('div');
+    line.textContent = `${term}: ${value}`;
+    facts.appendChild(line);
   }
-  card.appendChild(meta);
-  const text = document.createElement('div');
-  text.className = 'facility-text';
+  card.appendChild(facts);
+  const text = el('div', 'facility-text');
   for (const paragraph of facility.text) {
     const p = document.createElement('p');
     p.textContent = paragraph;
@@ -74,17 +52,17 @@ export function renderCard(card: HTMLElement, state: AppState): void {
   card.appendChild(text);
   const gates = LEVEL_GATES[facility.name];
   if (gates !== undefined && gates.length > 0) {
-    const h3 = document.createElement('h3');
-    h3.textContent = 'Level Unlocks';
-    const ul = document.createElement('ul');
-    ul.className = 'gates';
+    const h5 = el('h5');
+    h5.textContent = 'Level Unlocks';
+    const ul = el('ul', 'gates');
     for (const gate of [...gates].sort((a, b) => a.level - b.level)) {
       const li = document.createElement('li');
       li.textContent = 'Level ' + String(gate.level) + ': ' + gate.text;
       ul.appendChild(li);
     }
-    card.append(h3, ul);
+    card.append(h5, ul);
   }
+  return card;
 }
 
 export function renderDmTools(box: HTMLElement, log: readonly string[]): void {
@@ -345,6 +323,16 @@ function renderCell(state: AppState, hero: Hero, level: LevelRow): HTMLElement {
     }
     slotDiv.appendChild(select);
     td.appendChild(slotDiv);
+  }
+  const sel = state.selected;
+  if (sel !== null && sel.heroId === hero.id && sel.level === level) {
+    const chosenName = choices[sel.slot] ?? null;
+    if (chosenName !== null) {
+      const facility = facilityByName(chosenName);
+      if (facility !== undefined) {
+        td.appendChild(buildCellCard(facility, hero.enlarged.includes(chosenName)));
+      }
+    }
   }
   for (const gate of gatesAtLevel(state, hero.id, level)) {
     const div = el('div', 'gate');

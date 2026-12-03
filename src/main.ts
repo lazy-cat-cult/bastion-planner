@@ -1,5 +1,5 @@
-import { basicAddCost, basicEnlargeCost, defaultState, decodeState, encodeState, loadState, newHero, parseState, resolveTurn, saveState } from './state';
-import { render, renderCard, renderDmTools } from './render';
+import { basicAddCost, basicEnlargeCost, defaultState, decodeState, encodeState, facilityByName, loadState, newHero, parseState, resolveTurn, saveState } from './state';
+import { buildCellCard, render, renderDmTools } from './render';
 import { EVENTS } from './data/events';
 import { LEVELS, SLOTS } from './types';
 import type { AppState, BasicSize, Hero, HeroClass, LevelRow, SourceId } from './types';
@@ -18,7 +18,6 @@ function stateFromShareLink(): AppState | null {
 
 let state: AppState = stateFromShareLink() ?? loadState(storage);
 const app = document.getElementById('app') as HTMLElement;
-const card = document.getElementById('facility-card') as HTMLElement;
 const dm = document.getElementById('dm-tools') as HTMLElement;
 
 let saveTimer = 0;
@@ -30,7 +29,6 @@ function scheduleSave(): void {
 
 function renderAll(): void {
   render(app, state, openPanels);
-  renderCard(card, state);
 }
 
 function update(mutate: (s: AppState) => void): void {
@@ -336,9 +334,24 @@ app.addEventListener('focusin', (ev) => {
     slot < SLOTS[level]
   ) {
     state.selected = { heroId, level, slot };
-    renderCard(card, state);
+    moveInlineCard(target.closest('.slot'));
   }
 });
+
+function moveInlineCard(slot: HTMLElement | null): void {
+  app.querySelectorAll('.cell-card').forEach((c) => c.remove());
+  const sel = state.selected;
+  if (sel === null || slot === null) return;
+  const hero = state.heroes.find((h) => h.id === sel.heroId);
+  if (hero === undefined) return;
+  const name = hero.choices[sel.level][sel.slot] ?? null;
+  if (name === null) return;
+  const facility = facilityByName(name);
+  if (facility === undefined) return;
+  const card = buildCellCard(facility, hero.enlarged.includes(name));
+  slot.after(card);
+  card.scrollIntoView({ block: 'nearest' });
+}
 
 app.addEventListener(
   'toggle',
