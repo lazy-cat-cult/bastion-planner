@@ -64,7 +64,8 @@ for (const r of rows) {
   if (r.length !== COLUMNS.length) {
     throw new Error(`Bad row (${r.length} columns): ${r[0]}`);
   }
-  facilities.push({
+  const textParas = r[8].split('\n').map((p) => p.trim()).filter(Boolean);
+  const facility = {
     name: r[0],
     source: r[1],
     page: Number(r[2]),
@@ -73,8 +74,11 @@ for (const r of rows) {
     space: r[5],
     hirelings: r[6],
     orders: r[7],
-    text: r[8].split('\n').map((p) => p.trim()).filter(Boolean),
-  });
+    text: textParas,
+  };
+  const enlargeNote = textParas.find((p) => p.startsWith('Enlarging the Facility.'));
+  if (enlargeNote !== undefined) facility.enlargeNote = enlargeNote;
+  facilities.push(facility);
 }
 
 const VALID_LEVELS = [5, 9, 13, 17];

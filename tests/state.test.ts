@@ -1,19 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { classFits } from '../src/data/classRules';
+import { classFits, COMPOUND_PREREQ_FEATURES, facilityFits, PREREQ_CLASSES } from '../src/data/classRules';
+import { BASIC_COST, BASIC_TYPES, ENLARGE_COST } from '../src/data/basics';
+import { EVENTS } from '../src/data/events';
+import { FACTIONS } from '../src/data/factions';
 import { FACILITIES } from '../src/data/facilities.gen';
 import {
   SOURCES,
   STORAGE_KEY,
+  basicAddCost,
+  basicEnlargeCost,
+  chosenFacilities,
+  decodeState,
   defaultState,
+  defendersCapacity,
+  encodeState,
+  facilityByName,
+  facilityHirelings,
+  facilitySpace,
   gatesAtLevel,
+  heroArea,
+  heroHirelings,
+  heroSpent,
   isSelectedElsewhere,
   loadState,
   newHero,
   optionsForLevel,
+  parseState,
+  resolveTurn,
   saveState,
   slotConflict,
 } from '../src/state';
-import type { AppState, Hero, HeroClass, LevelRow, SourceId } from '../src/types';
+import type { AppState, BasicSize, Hero, HeroClass, LevelRow, SourceId } from '../src/types';
 
 function fakeStorage(): Storage {
   const map = new Map<string, string>();
@@ -33,17 +50,32 @@ function fakeStorage(): Storage {
   } as unknown as Storage;
 }
 
-function hero(id: string, heroClass: HeroClass, choices: Partial<Record<LevelRow, string[]>> = {}): Hero {
+function hero(
+  id: string,
+  heroClass: HeroClass,
+  choices: Partial<Record<LevelRow, string[]>> = {},
+  extra: Partial<Hero> = {},
+): Hero {
   return {
     id,
     name: id,
+    bastionName: '',
     heroClass,
+    level: 17,
     choices: {
       5: choices[5] ?? [],
       9: choices[9] ?? [],
       13: choices[13] ?? [],
       17: choices[17] ?? [],
     },
+    enlarged: [],
+    factions: [],
+    basics: [],
+    walls: { squares: 0, enclosed: false },
+    defenders: 0,
+    orders: [],
+    eventLog: [],
+    ...extra,
   };
 }
 
@@ -79,19 +111,42 @@ describe('classFits', () => {
     expect(classFits('Fighter', 'Red Wizards, Spellcasting Focus')).toBe(false);
   });
 
-  it('factions, the em dash prerequisite, and the empty class never block', () => {
+  it('factions, the em dash prerequisite, and the empty class never block class fitting', () => {
     expect(classFits('Fighter', 'Harpers')).toBe(true);
     expect(classFits('Fighter', '—')).toBe(true);
     expect(classFits('', 'Arcane Focus/Spellcasting Tool')).toBe(true);
   });
 });
 
+describe('facilityFits', () => {
+  it('combines class features and faction membership', () => {
+    expect(facilityFits('Wizard', [], 'Arcane Focus/Spellcasting Tool')).toBe(true);
+    expect(facilityFits('Cleric', [], 'Arcane Focus/Spellcasting Tool')).toBe(false);
+    expect(facilityFits('', [], 'Arcane Focus/Spellcasting Tool')).toBe(true);
+    expect(facilityFits('Fighter', [], 'Harpers')).toBe(false);
+    expect(facilityFits('Fighter', ['Harpers'], 'Harpers')).toBe(true);
+    expect(facilityFits('Fighter', [], '—')).toBe(true);
+    expect(facilityFits('Fighter', [], 'Dragonmarked House Renown 10+')).toBe(false);
+    expect(facilityFits('Fighter', ['Dragonmarked House Renown 10+'], 'Dragonmarked House Renown 10+')).toBe(true);
+  });
+
+  it('compound requirements pass via faction or class', () => {
+    const necropolis = 'Red Wizards, Spellcasting Focus';
+    expect(facilityFits('Fighter', [], necropolis)).toBe(false);
+    expect(facilityFits('Fighter', ['Red Wizards'], necropolis)).toBe(true);
+    expect(facilityFits('Bard', [], necropolis)).toBe(true);
+  });
+});
+
 describe('slotConflict', () => {
-  it('conflict only when the class does not match', () => {
+  it('conflicts when neither class nor faction qualifies', () => {
     expect(slotConflict(stateWith([hero('h1', 'Cleric', { 5: ['Arcane Study'] })]), 'h1', 5, 0)).toBe(true);
     expect(slotConflict(stateWith([hero('h1', 'Wizard', { 5: ['Arcane Study'] })]), 'h1', 5, 0)).toBe(false);
     expect(slotConflict(stateWith([hero('h1', '', { 5: ['Arcane Study'] })]), 'h1', 5, 0)).toBe(false);
-    expect(slotConflict(stateWith([hero('h1', 'Fighter', { 5: ['Harper Hideout'] })]), 'h1', 5, 0)).toBe(false);
+    expect(slotConflict(stateWith([hero('h1', 'Fighter', { 5: ['Harper Hideout'] })]), 'h1', 5, 0)).toBe(true);
+    expect(
+      slotConflict(stateWith([hero('h1', 'Fighter', { 5: ['Harper Hideout'] }, { factions: ['Harpers'] })]), 'h1', 5, 0),
+    ).toBe(false);
     expect(slotConflict(stateWith([hero('h1', 'Cleric')]), 'h1', 5, 0)).toBe(false);
     expect(slotConflict(stateWith([hero('h1', 'Cleric', { 5: ['Arcane Study', 'Library'] })]), 'h1', 5, 1)).toBe(false);
   });
@@ -177,6 +232,144 @@ describe('optionsForLevel', () => {
   });
 });
 
+describe('space and hirelings parsing', () => {
+  it('parses square footage with enlargement', () => {
+    const armory = facilityByName('Armory');
+    expect(armory).toBeDefined();
+    expect(facilitySpace(armory!, false)).toBe(16);
+    expect(facilitySpace(armory!, true)).toBe(16);
+    const garden = facilityByName('Garden')!;
+    expect(facilitySpace(garden, false)).toBe(16);
+    expect(facilitySpace(garden, true)).toBe(36);
+    const morgue = facilityByName('Morgue')!;
+    expect(facilitySpace(morgue, false)).toBe(4);
+    expect(facilitySpace(morgue, true)).toBe(16);
+  });
+
+  it('parses hireling counts with enlargement', () => {
+    const garden = facilityByName('Garden')!;
+    expect(facilityHirelings(garden, false)).toBe(1);
+    expect(facilityHirelings(garden, true)).toBe(2);
+    const museum = facilityByName('Museum')!;
+    expect(facilityHirelings(museum, false)).toBe(1);
+    expect(facilityHirelings(museum, true)).toBe(3);
+    const barrack = facilityByName('Barrack')!;
+    expect(facilityHirelings(barrack, false)).toBe(1);
+  });
+
+  it('counts duplicates per slot', () => {
+    const h = hero('h1', '', { 5: ['Garden', 'Garden'] });
+    expect(chosenFacilities(h)).toHaveLength(2);
+    expect(heroHirelings(h)).toBe(2);
+    expect(heroArea(h)).toBe(32);
+  });
+
+  it('sums hirelings and area across all levels', () => {
+    const h = hero('h1', '', { 5: ['Garden'], 9: ['Gaming Hall'] });
+    expect(heroHirelings(h)).toBe(5);
+    expect(heroArea(h)).toBe(52);
+  });
+});
+
+describe('basic facilities', () => {
+  it('first Cramped and first Roomy are free, Vast is always paid', () => {
+    const h = hero('h1', '');
+    expect(basicAddCost(h, 'Cramped')).toEqual({ gp: 0, days: 0 });
+    expect(basicAddCost(h, 'Roomy')).toEqual({ gp: 0, days: 0 });
+    expect(basicAddCost(h, 'Vast')).toEqual({ gp: 3000, days: 125 });
+    const withCramped = hero('h1', '', {}, { basics: [{ type: 'Bedroom', size: 'Cramped', gp: 0, days: 0 }] });
+    expect(basicAddCost(withCramped, 'Cramped')).toEqual(BASIC_COST.Cramped);
+  });
+
+  it('enlargement steps and costs', () => {
+    expect(basicEnlargeCost('Cramped')).toEqual({ to: 'Roomy', gp: ENLARGE_COST['Cramped>Roomy'].gp, days: 25 });
+    expect(basicEnlargeCost('Roomy')).toEqual({ to: 'Vast', gp: 2000, days: 80 });
+    expect(basicEnlargeCost('Vast')).toBeNull();
+  });
+
+  it('basic types list matches the rules', () => {
+    expect(BASIC_TYPES).toEqual(['Bedroom', 'Dining Room', 'Parlor', 'Courtyard', 'Kitchen', 'Storage']);
+  });
+
+  it('totals include basics, special enlargements, and walls', () => {
+    const h = hero('h1', '', { 5: ['Garden'] }, {
+      basics: [
+        { type: 'Bedroom', size: 'Cramped', gp: 0, days: 0 },
+        { type: 'Kitchen', size: 'Roomy', gp: 1000, days: 45 },
+      ],
+      enlarged: ['Garden'],
+      walls: { squares: 8, enclosed: false },
+    });
+    expect(heroSpent(h)).toEqual({ gp: 1000 + 2000 + 8 * 250, days: 45 + 8 * 10 });
+  });
+});
+
+describe('defenders', () => {
+  it('capacity comes from Barrack, Menagerie, and Grove', () => {
+    expect(defendersCapacity(hero('h1', ''))).toBeNull();
+    expect(defendersCapacity(hero('h1', '', { 5: ['Barrack'] }))).toBe(12);
+    expect(defendersCapacity(hero('h1', '', { 5: ['Barrack'] }, { enlarged: ['Barrack'] }))).toBe(25);
+    expect(defendersCapacity(hero('h1', '', { 5: ['Barrack'], 13: ['Menagerie'] }))).toBe(16);
+    expect(defendersCapacity(hero('h1', '', { 9: ['Emerald Enclave Grove'] }))).toBe(8);
+  });
+});
+
+describe('resolveTurn', () => {
+  it('rolls on the d100 event table', () => {
+    const s = stateWith([hero('h1', '')]);
+    const seq = [0.0];
+    let i = 0;
+    const result = resolveTurn(s, 'h1', () => seq[i++] ?? 0.0);
+    expect(result.entry.roll).toBe(1);
+    expect(result.entry.name).toBe('All Is Well');
+    expect(result.defendersLost).toBe(0);
+    expect(result.offline).toBeNull();
+  });
+
+  it('resolves an attack with walls and armory adjustments', () => {
+    const s = stateWith([
+      hero('h1', 'Fighter', { 5: ['Armory'], 9: ['Garden'] }, { defenders: 5, walls: { squares: 10, enclosed: true } }),
+    ]);
+    const seq = [0.515, 0.0, 0.9, 0.9, 0.9, 0.9];
+    let i = 0;
+    const result = resolveTurn(s, 'h1', () => seq[i++] ?? 0.9);
+    expect(result.entry.name).toBe('Attack');
+    expect(result.defendersLost).toBe(1);
+    expect(result.entry.text).toContain('4d8');
+  });
+
+  it('a Bastion without defenders loses a random facility in an attack', () => {
+    const s = stateWith([hero('h1', '', { 5: ['Library'] }, { defenders: 0 })]);
+    const seq = [0.515, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.0];
+    let i = 0;
+    const result = resolveTurn(s, 'h1', () => seq[i++] ?? 0.5);
+    expect(result.defendersLost).toBe(0);
+    expect(result.offline).toBe('Library');
+    expect(result.entry.text).toContain('Library');
+  });
+
+  it('resolves a request for aid', () => {
+    const s = stateWith([hero('h1', '', { 5: ['Barrack'] }, { defenders: 2 })]);
+    const seq = [0.95, 0.55, 0.85, 0.3];
+    let i = 0;
+    const result = resolveTurn(s, 'h1', () => seq[i++] ?? 0.5);
+    expect(result.entry.name).toBe('Request for Aid');
+    expect(result.entry.text).toContain('success');
+    expect(result.entry.text).toContain('200 GP');
+    expect(result.defendersLost).toBe(0);
+  });
+
+  it('covers every d100 result with an event', () => {
+    for (let roll = 1; roll <= 100; roll += 1) {
+      const fraction = (roll - 1) / 100 + 0.0001;
+      const s = stateWith([hero('h1', '', { 5: ['Armory'] }, { defenders: 3, walls: { squares: 4, enclosed: true } })]);
+      const result = resolveTurn(s, 'h1', () => fraction);
+      expect(EVENTS.some((e) => e.name === result.entry.name)).toBe(true);
+      expect(result.defendersLost).toBeLessThanOrEqual(4);
+    }
+  });
+});
+
 describe('persistence', () => {
   it('defaultState: 4 heroes, empty choices, all sources enabled', () => {
     const s = defaultState();
@@ -189,7 +382,7 @@ describe('persistence', () => {
   it('round-trip preserves state', () => {
     const storage = fakeStorage();
     const s = stateWith(
-      [hero('h1', 'Wizard', { 5: ['Arcane Study', 'Armory'] }), hero('h2', 'Fighter', { 9: ['Garden'] })],
+      [hero('h1', 'Wizard', { 5: ['Arcane Study', 'Armory'] }, { bastionName: 'Tower of Dawn' }), hero('h2', 'Fighter', { 9: ['Garden'] })],
       { AU: false },
     );
     s.selected = { heroId: 'h2', level: 9, slot: 0 };
@@ -197,6 +390,7 @@ describe('persistence', () => {
     const loaded = loadState(storage);
     expect(loaded.heroes).toHaveLength(2);
     expect(loaded.heroes[0]?.name).toBe('h1');
+    expect(loaded.heroes[0]?.bastionName).toBe('Tower of Dawn');
     expect(loaded.heroes[0]?.heroClass).toBe('Wizard');
     expect(loaded.heroes[0]?.choices[5]).toEqual(['Arcane Study', 'Armory']);
     expect(loaded.heroes[1]?.choices[9]).toEqual(['Garden']);
@@ -237,6 +431,50 @@ describe('persistence', () => {
     expect(loaded.heroes[0]?.choices[9]).toEqual(['Armory']);
   });
 
+  it('defaults the new hero fields when absent', () => {
+    const storage = fakeStorage();
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        heroes: [{ id: 'x1', name: 'Old', heroClass: 'Wizard', choices: { 5: ['Armory'] } }],
+      }),
+    );
+    const loaded = loadState(storage);
+    expect(loaded.heroes[0]?.bastionName).toBe('');
+    expect(loaded.heroes[0]?.level).toBe(17);
+    expect(loaded.heroes[0]?.factions).toEqual([]);
+    expect(loaded.heroes[0]?.basics).toEqual([]);
+    expect(loaded.heroes[0]?.walls).toEqual({ squares: 0, enclosed: false });
+    expect(loaded.heroes[0]?.defenders).toBe(0);
+    expect(loaded.heroes[0]?.orders).toEqual([]);
+    expect(loaded.heroes[0]?.eventLog).toEqual([]);
+  });
+
+  it('drops an unknown class, faction, basic type, and out-of-range slot', () => {
+    const storage = fakeStorage();
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        heroes: [
+          {
+            id: 'x1',
+            name: 'Mystic',
+            heroClass: 'Psion',
+            choices: { 5: ['Armory'] },
+            factions: ['Harpers', 'Not A Faction'],
+            basics: [{ type: 'Sauna', size: 'Vast', gp: 1, days: 1 }],
+          },
+        ],
+        selected: { heroId: 'x1', level: 5, slot: 5 },
+      }),
+    );
+    const loaded = loadState(storage);
+    expect(loaded.heroes[0]?.heroClass).toBe('');
+    expect(loaded.heroes[0]?.factions).toEqual(['Harpers']);
+    expect(loaded.heroes[0]?.basics).toEqual([]);
+    expect(loaded.selected).toBeNull();
+  });
+
   it('empty storage and broken JSON fall back to the default state', () => {
     const storage = fakeStorage();
     expect(loadState(storage).heroes).toHaveLength(4);
@@ -244,21 +482,6 @@ describe('persistence', () => {
     const loaded = loadState(storage);
     expect(loaded.heroes).toHaveLength(4);
     expect(loaded.sources["DMG'24"]).toBe(true);
-  });
-
-  it('drops an unknown class and a selected slot out of range', () => {
-    const storage = fakeStorage();
-    storage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        heroes: [{ id: 'x1', name: 'Mystic', heroClass: 'Psion', choices: { 5: ['Armory'] } }],
-        selected: { heroId: 'x1', level: 5, slot: 5 },
-      }),
-    );
-    const loaded = loadState(storage);
-    expect(loaded.heroes[0]?.heroClass).toBe('');
-    expect(loaded.heroes[0]?.choices[5]).toEqual(['Armory']);
-    expect(loaded.selected).toBeNull();
   });
 
   it('new hero ids never conflict with loaded ones', () => {
@@ -272,6 +495,36 @@ describe('persistence', () => {
     const loaded = loadState(storage);
     expect(loaded.heroes.map((h) => h.id)).toContain('h7');
     expect(newHero().id).not.toBe('h7');
+  });
+});
+
+describe('sharing', () => {
+  it('encodeState/decodeState round-trip preserves heroes', () => {
+    const s = stateWith([
+      hero('h1', 'Wizard', { 5: ['Arcane Study'] }, { bastionName: 'Café Dragonrest', factions: ['Harpers'] }),
+    ]);
+    const restored = decodeState(encodeState(s));
+    expect(restored).not.toBeNull();
+    expect(restored!.heroes).toHaveLength(1);
+    expect(restored!.heroes[0]?.bastionName).toBe('Café Dragonrest');
+    expect(restored!.heroes[0]?.factions).toEqual(['Harpers']);
+    expect(restored!.heroes[0]?.choices[5]).toEqual(['Arcane Study']);
+  });
+
+  it('parseState defaults on garbage, decodeState fails on garbage base64', () => {
+    expect(parseState('{oops').heroes).toHaveLength(4);
+    expect(decodeState('!!!not-base64!!!')).toBeNull();
+  });
+
+  it('every CSV prerequisite is classified by class rules, compound rules, or factions', () => {
+    for (const f of FACILITIES) {
+      const known =
+        f.prerequisite === '—' ||
+        PREREQ_CLASSES[f.prerequisite] !== undefined ||
+        COMPOUND_PREREQ_FEATURES[f.prerequisite] !== undefined ||
+        FACTIONS.includes(f.prerequisite);
+      expect(known, f.prerequisite).toBe(true);
+    }
   });
 });
 

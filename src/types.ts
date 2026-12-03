@@ -16,11 +16,27 @@ export interface Facility {
   readonly hirelings: string;
   readonly orders: string;
   readonly text: readonly string[];
+  readonly enlargeNote?: string;
 }
 
 export interface LevelGate {
   readonly level: LevelRow;
   readonly text: string;
+}
+
+export type BasicSize = 'Cramped' | 'Roomy' | 'Vast';
+
+export interface BasicFacility {
+  type: string;
+  size: BasicSize;
+  gp: number;
+  days: number;
+}
+
+export interface HeroEventEntry {
+  roll: number;
+  name: string;
+  text: string;
 }
 
 export type HeroClass =
@@ -42,8 +58,17 @@ export type HeroClass =
 export interface Hero {
   id: string;
   name: string;
+  bastionName: string;
   heroClass: HeroClass;
+  level: LevelRow;
   choices: Record<LevelRow, string[]>;
+  enlarged: string[];
+  factions: string[];
+  basics: BasicFacility[];
+  walls: { squares: number; enclosed: boolean };
+  defenders: number;
+  orders: string[];
+  eventLog: HeroEventEntry[];
 }
 
 export interface CellRef {

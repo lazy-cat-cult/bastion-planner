@@ -68,7 +68,8 @@ export const FACILITIES: readonly Facility[] = [
       "Material Musings on the Nature of the World. You have Advantage on any Intelligence (Nature) check you make when you take the Study action to recall lore about terrain, plants, animals, and the weather.",
       "The Old Faith and Other Religions. You have Advantage on any Intelligence (Religion) check you make when you take the Study action to recall lore about deities, rites and prayers, hierarchies, holy symbols, and the practices of secret cults.",
       "Enlarging the Facility. You can enlarge your Archive to a Vast facility by spending 2,000 GP. If you do so, you gain two additional reference books chosen from the list above."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Archive to a Vast facility by spending 2,000 GP. If you do so, you gain two additional reference books chosen from the list above."
   },
   {
     "name": "Armory",
@@ -115,7 +116,8 @@ export const FACILITIES: readonly Facility[] = [
       "Recruit: Bastion Defenders. Each time you issue the Recruit order to this facility, up to four Bastion Defenders are recruited to your Bastion and assigned quarters in this Barrack. The recruitment costs no money. You can't issue the Recruit order to this facility if it's fully occupied.",
       "Keep track of the Bastion Defenders housed in each of your Barracks. If you lose Bastion Defenders, deduct them from your roster. Assign names and personalities to your Bastion Defenders as you see fit.",
       "Enlarging the Facility. You can enlarge your Barrack to a Vast facility by spending 2,000 GP. A Vast Barrack can accommodate up to twenty-five Bastion Defenders."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Barrack to a Vast facility by spending 2,000 GP. A Vast Barrack can accommodate up to twenty-five Bastion Defenders."
   },
   {
     "name": "Cabinet of Curiosities",
@@ -177,7 +179,8 @@ export const FACILITIES: readonly Facility[] = [
       "Research: Helpful Lore. When you issue the Research order to this facility, you commission the facility's hireling to search the archive for lore. The work takes 7 days. The hireling gains knowledge as if they had cast the Legend Lore spell, then shares this knowledge with you the next time you speak with them.",
       "Reference Books. Your Cult of the Dragon Archive contains a collection of draconic lore. You have Advantage on Intelligence (Nature or Religion) checks you make in your Bastion when you take the Study action to recall lore about Dragons, Tiamat, or the Cult of the Dragon.",
       "Enlarging the Facility. You can enlarge your Cult of the Dragon Archive to a Vast facility by spending 2,000 GP. If you do so, you gain two reference books chosen from those listed in the Archive entry in chapter 8 of the Dungeon Master's Guide."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Cult of the Dragon Archive to a Vast facility by spending 2,000 GP. If you do so, you gain two reference books chosen from those listed in the Archive entry in chapter 8 of the Dungeon Master's Guide."
   },
   {
     "name": "Demiplane",
@@ -360,7 +363,8 @@ export const FACILITIES: readonly Facility[] = [
       "Sneak: Advantage on Dexterity (Stealth) checks",
       "Thief: Advantage on Dexterity (Sleight of Hand) checks",
       "Enlarging the Facility. You can enlarge your Heist Planning Chamber to a Vast facility by spending 2,000 GP. If you do so, the range of Reconnaissance increases to 500 miles, and a character preparing for a heist can choose two roles, gaining the benefits of both."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Heist Planning Chamber to a Vast facility by spending 2,000 GP. If you do so, the range of Reconnaissance increases to 500 miles, and a character preparing for a heist can choose two roles, gaining the benefits of both."
   },
   {
     "name": "Infirmary",
@@ -378,7 +382,8 @@ export const FACILITIES: readonly Facility[] = [
       "Craft: Enhanced Potion of Healing. You commission this facility's hirelings to increase the potency of up to two Potions of Healing. You must provide the potions to be enhanced, and the process takes 14 days to complete. A Potion of Healing becomes a Potion of Healing (greater). When you reach level 13 you can provide up to two Potions of Healing (greater), each of which becomes a Potion of Healing (superior).",
       "Triage. When your Bastion is attacked and you roll a number of dice to determine how many Bastion Defenders are lost, you can reroll a number of those dice equal to the number of hirelings this facility has. You must use the new roll.",
       "Enlarging the Facility. You can enlarge your Infirmary to a Vast facility by spending 2,000 GP. If you do so, the Infirmary gains two hirelings, and the number of Antitoxins or Potions of Healing you can enhance at a time increases to four."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Infirmary to a Vast facility by spending 2,000 GP. If you do so, the Infirmary gains two hirelings, and the number of Antitoxins or Potions of Healing you can enhance at a time increases to four."
   },
   {
     "name": "Inquisitive Agency",
@@ -582,7 +587,8 @@ export const FACILITIES: readonly Facility[] = [
       "Corpse Storage. As long as this facility's hireling is present, each corpse stored in the Morgue is affected by the Gentle Repose spell. If the facility lacks a hireling or a corpse is removed, the facility's corpses or the removed corpse loses this protection until returned to a Morgue with a hireling.",
       "Research: Cadaver Insights. When you issue the Research order to this facility, you instruct the facility's hireling to carefully inspect the corpses. This work takes 7 days. The next time you speak with the hireling, the hireling can share the cause of death of each corpse present and answer one question you have for each corpse as though the hireling had cast the Speak with Dead spell on it.",
       "Enlarging the Facility. You can enlarge your Morgue to a Roomy facility by spending 2,000 GP. If you do so, the Morgue can store up to twelve Small or Medium corpses and up to one Large corpse."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Morgue to a Roomy facility by spending 2,000 GP. If you do so, the Morgue can store up to twelve Small or Medium corpses and up to one Large corpse."
   },
   {
     "name": "Museum",
@@ -695,7 +701,8 @@ export const FACILITIES: readonly Facility[] = [
       "Sterner Stuff. For 24 hours after drinking a pint of this beverage, you automatically succeed on saving throws to avoid or end the Frightened condition.",
       "At the start of a Bastion turn, you can switch to one of the other options. Your DM may create new options. A pint of this magical beverage loses its magic 24 hours after it's poured.",
       "Enlarging the Facility. You can enlarge your Pub to a Vast facility by spending 2,000 GP. If you do so, the Pub can have two magical beverages from the Pub Special list on tap at a time. A Vast Pub gains three additional hirelings, for a total of four. These new hirelings are servers. Assign names and personalities to them as you see fit."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Pub to a Vast facility by spending 2,000 GP. If you do so, the Pub can have two magical beverages from the Pub Special list on tap at a time. A Vast Pub gains three additional hirelings, for a total of four. These new hirelings are servers. Assign names and personalities to them as you see fit."
   },
   {
     "name": "Red Wizard Necropolis",
@@ -871,7 +878,8 @@ export const FACILITIES: readonly Facility[] = [
       "Trade: Animals. When you issue the Trade order to this facility, you commission the facility's hireling to buy or sell one or more mounts at normal cost, keeping the ones you buy in your Stable. The work takes 7 days, and the DM decides what types of animals are available for purchase—horses, ponies, and mules being the most common. The Mounts and Other Animals table in the Player's Handbook gives standard prices for various mounts. You bear the total cost of any purchases.",
       "When you sell a mount from your Stable, the buyer pays you 20 percent more than the standard price; this profit increases to 50 percent when you reach level 13 and 100 percent when you reach level 17.",
       "Enlarging the Facility. You can enlarge your Stable to a Vast facility by spending 2,000 GP. If you do so, the Stable is large enough to house six Large animals."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Stable to a Vast facility by spending 2,000 GP. If you do so, the Stable is large enough to house six Large animals."
   },
   {
     "name": "Storehouse",
@@ -966,7 +974,8 @@ export const FACILITIES: readonly Facility[] = [
       "This laboratory features a vat or cauldron simmering with transformation potential.",
       "Harvest: Fluid Transmutation. When you issue the Harvest order to this facility, you instruct your hireling to pour a substance into the vat and transform it into something else. You must expend a Common or Uncommon potion, which is destroyed in the vat. At the end of 7 days, the hireling produces your choice of a flask of Alchemist's Fire, a vial of Antitoxin, a vial of Basic Poison, or a Common or Uncommon potion of your choice.",
       "Enlarging the Facility. You can enlarge your Transmutation Vat into a Roomy facility by spending 2,000 GP. When you issue the Harvest order to a Roomy Transmutation Vat, you can expend two Common or Uncommon potions. If you do, your hireling produces two substances of your choice instead of one; the options can be different."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Transmutation Vat into a Roomy facility by spending 2,000 GP. When you issue the Harvest order to a Roomy Transmutation Vat, you can expend two Common or Uncommon potions. If you do, your hireling produces two substances of your choice instead of one; the options can be different."
   },
   {
     "name": "Trophy Room",
@@ -1018,7 +1027,8 @@ export const FACILITIES: readonly Facility[] = [
       "Craft: Magic Item (Implement). If you are level 9+, you can commission the facility's hirelings to craft a Common or an Uncommon magic item chosen by you from the Implements tables in chapter 7. The facility has the tool required to craft the item, and the hirelings have proficiency with that tool as well as proficiency in the Arcana skill. See the \"Crafting Magic Items\" section in chapter 7 for the time and money that must be spent to craft the item. If the item allows its user to cast any spells from it, you must craft the item yourself (the facility's hirelings can assist), and you must have all those spells prepared every day you spend crafting the item.",
       "Source of Inspiration. After spending an entire Short Rest in your Workshop, you gain Heroic Inspiration. You can't gain this benefit again until you finish a Long Rest.",
       "Enlarging the Facility. You can enlarge your Workshop to a Vast facility by spending 2,000 GP. If you do so, the Workshop gains two additional hirelings and three additional Artisan's Tools (chosen from the list above)."
-    ]
+    ],
+    "enlargeNote": "Enlarging the Facility. You can enlarge your Workshop to a Vast facility by spending 2,000 GP. If you do so, the Workshop gains two additional hirelings and three additional Artisan's Tools (chosen from the list above)."
   },
   {
     "name": "Zhentarim Travel Station",

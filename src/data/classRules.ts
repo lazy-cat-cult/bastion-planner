@@ -1,4 +1,5 @@
 import type { HeroClass } from '../types';
+import { COMPOUND_FACTION, FACTIONS } from './factions';
 
 export const PREREQ_CLASSES: Record<string, readonly HeroClass[]> = {
   'Arcane Focus/Spellcasting Tool': ['Artificer', 'Sorcerer', 'Warlock', 'Wizard'],
@@ -27,5 +28,19 @@ export function classFits(heroClass: HeroClass, prerequisite: string): boolean {
   if (direct !== undefined) return direct.includes(heroClass);
   const compound = COMPOUND_PREREQ_FEATURES[prerequisite];
   if (compound !== undefined) return compound.some((p) => classFits(heroClass, p));
+  return true;
+}
+
+export function facilityFits(heroClass: HeroClass, factions: readonly string[], prerequisite: string): boolean {
+  if (prerequisite === '—') return true;
+  const direct = PREREQ_CLASSES[prerequisite];
+  if (direct !== undefined) return heroClass === '' || direct.includes(heroClass);
+  const compound = COMPOUND_PREREQ_FEATURES[prerequisite];
+  if (compound !== undefined) {
+    const faction = COMPOUND_FACTION[prerequisite];
+    if (faction !== undefined && factions.includes(faction)) return true;
+    return compound.some((p) => classFits(heroClass, p));
+  }
+  if (FACTIONS.includes(prerequisite)) return factions.includes(prerequisite);
   return true;
 }

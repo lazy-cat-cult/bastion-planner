@@ -1,10 +1,27 @@
-import { classFits } from './data/classRules';
+import { BASIC_TYPES, SPECIAL_ENLARGE_GP, WALL_SQUARE } from './data/basics';
+import { facilityFits } from './data/classRules';
+import { FACTION_GROUPS } from './data/factions';
 import { LEVEL_GATES } from './data/levelGates';
-import { CLASSES, SOURCES, facilityByName, gatesAtLevel, isSelectedElsewhere, optionsForLevel, slotConflict } from './state';
+import {
+  CLASSES,
+  SOURCES,
+  basicEnlargeCost,
+  chosenFacilities,
+  defendersCapacity,
+  facilityByName,
+  facilityHirelings,
+  gatesAtLevel,
+  heroArea,
+  heroHirelings,
+  heroSpent,
+  isSelectedElsewhere,
+  optionsForLevel,
+  slotConflict,
+} from './state';
 import { LEVELS, SLOTS, type AppState, type Hero, type LevelRow } from './types';
 
-export function render(app: HTMLElement, state: AppState): void {
-  app.replaceChildren(renderTop(state), renderTable(state), renderLegend());
+export function render(app: HTMLElement, state: AppState, openPanels: ReadonlySet<string>): void {
+  app.replaceChildren(renderTop(state), renderTable(state), renderLegend(), renderPanels(state, openPanels));
 }
 
 export function renderCard(card: HTMLElement, state: AppState): void {
@@ -27,10 +44,14 @@ export function renderCard(card: HTMLElement, state: AppState): void {
   card.appendChild(h2);
   const meta = document.createElement('dl');
   meta.className = 'meta';
+  const spaceValue =
+    hero !== undefined && hero.enlarged.includes(facility.name)
+      ? facility.space + ' (enlarged)'
+      : facility.space;
   const rows: [string, string][] = [
     ['Source', facility.source + ', p. ' + String(facility.page)],
     ['Level', String(facility.level)],
-    ['Space', facility.space],
+    ['Space', spaceValue],
     ['Hirelings', facility.hirelings],
     ['Orders', facility.orders],
     ['Prerequisite', facility.prerequisite],
@@ -66,6 +87,53 @@ export function renderCard(card: HTMLElement, state: AppState): void {
   }
 }
 
+export function renderDmTools(box: HTMLElement, log: readonly string[]): void {
+  box.replaceChildren();
+  const h2 = document.createElement('h2');
+  h2.textContent = 'DM Tools — Bastion Events';
+  box.appendChild(h2);
+  const controls = document.createElement('div');
+  controls.className = 'dm-controls';
+  const eventBtn = el('button', 'dm-event');
+  eventBtn.type = 'button';
+  eventBtn.textContent = 'Roll Bastion Event (d100)';
+  eventBtn.dataset.action = 'dm-event';
+  const dice = document.createElement('input');
+  dice.type = 'number';
+  dice.className = 'dm-dice';
+  dice.dataset.role = 'dm-dice';
+  dice.value = '6';
+  dice.min = '1';
+  dice.max = '20';
+  const die = document.createElement('select');
+  die.dataset.role = 'dm-die';
+  for (const sides of [6, 8]) {
+    const option = document.createElement('option');
+    option.value = String(sides);
+    option.textContent = 'd' + String(sides);
+    die.appendChild(option);
+  }
+  const attackBtn = el('button', 'dm-attack');
+  attackBtn.type = 'button';
+  attackBtn.textContent = 'Roll Attack Dice';
+  attackBtn.dataset.action = 'dm-attack';
+  controls.append(eventBtn, document.createTextNode(' Attack dice: '), dice, die, attackBtn);
+  box.appendChild(controls);
+  if (die.options.length > 0) die.selectedIndex = 0;
+  const ul = el('ul', 'dm-log');
+  for (const entry of log) {
+    const li = document.createElement('li');
+    li.textContent = entry;
+    ul.appendChild(li);
+  }
+  box.appendChild(ul);
+  if (log.length === 0) {
+    const p = el('p', 'hint');
+    p.textContent = 'Roll on the Bastion Events table (Maintain order) or resolve an attack without tracking a specific hero.';
+    box.appendChild(p);
+  }
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   if (className !== undefined) element.className = className;
@@ -94,6 +162,21 @@ function renderTop(state: AppState): HTMLElement {
   reset.textContent = 'Reset';
   reset.dataset.action = 'reset';
   bar.appendChild(reset);
+  const share = el('button', 'bar-btn');
+  share.type = 'button';
+  share.textContent = 'Share Link';
+  share.dataset.action = 'share-link';
+  bar.appendChild(share);
+  const exportBtn = el('button', 'bar-btn');
+  exportBtn.type = 'button';
+  exportBtn.textContent = 'Export JSON';
+  exportBtn.dataset.action = 'export-json';
+  bar.appendChild(exportBtn);
+  const importBtn = el('button', 'bar-btn');
+  importBtn.type = 'button';
+  importBtn.textContent = 'Import JSON';
+  importBtn.dataset.action = 'import-json';
+  bar.appendChild(importBtn);
   top.appendChild(bar);
   return top;
 }
@@ -107,6 +190,13 @@ function renderHeroHead(state: AppState, hero: Hero): HTMLElement {
   name.placeholder = 'Hero name';
   name.dataset.role = 'hero-name';
   name.dataset.hero = hero.id;
+  const bastion = document.createElement('input');
+  bastion.type = 'text';
+  bastion.className = 'bastion-name';
+  bastion.value = hero.bastionName;
+  bastion.placeholder = 'Bastion name';
+  bastion.dataset.role = 'bastion-name';
+  bastion.dataset.hero = hero.id;
   const controls = el('div', 'controls');
   const cls = document.createElement('select');
   cls.className = 'hero-class';
@@ -119,6 +209,18 @@ function renderHeroHead(state: AppState, hero: Hero): HTMLElement {
     option.selected = hero.heroClass === heroClass;
     cls.appendChild(option);
   }
+  const level = document.createElement('select');
+  level.className = 'hero-level';
+  level.title = 'Current level';
+  level.dataset.role = 'hero-level';
+  level.dataset.hero = hero.id;
+  for (const lv of LEVELS) {
+    const option = document.createElement('option');
+    option.value = String(lv);
+    option.textContent = 'Lvl ' + String(lv);
+    option.selected = hero.level === lv;
+    level.appendChild(option);
+  }
   const remove = el('button', 'remove-hero');
   remove.type = 'button';
   remove.textContent = '×';
@@ -126,8 +228,8 @@ function renderHeroHead(state: AppState, hero: Hero): HTMLElement {
   remove.dataset.action = 'remove-hero';
   remove.dataset.hero = hero.id;
   remove.disabled = state.heroes.length <= 1;
-  controls.append(cls, remove);
-  th.append(name, controls);
+  controls.append(cls, level, remove);
+  th.append(name, bastion, controls);
   return th;
 }
 
@@ -173,6 +275,10 @@ function renderCell(state: AppState, hero: Hero, level: LevelRow): HTMLElement {
   const td = el('td', 'cell');
   td.dataset.hero = hero.id;
   td.dataset.level = String(level);
+  if (level > hero.level) {
+    td.classList.add('future');
+    td.title = 'Above the hero\u2019s current level';
+  }
   const choices = hero.choices[level];
   for (let slot = 0; slot < SLOTS[level]; slot += 1) {
     const name = choices[slot] ?? null;
@@ -197,7 +303,7 @@ function renderCell(state: AppState, hero: Hero, level: LevelRow): HTMLElement {
     for (const facility of optionsForLevel(state, hero.id, level)) {
       const option = document.createElement('option');
       option.value = facility.name;
-      const fits = classFits(hero.heroClass, facility.prerequisite);
+      const fits = facilityFits(hero.heroClass, hero.factions, facility.prerequisite);
       option.textContent = facility.name + ' · ' + facility.source + (fits ? '' : ' *');
       option.selected = name === facility.name;
       select.appendChild(option);
@@ -218,6 +324,266 @@ function renderCell(state: AppState, hero: Hero, level: LevelRow): HTMLElement {
 function renderLegend(): HTMLElement {
   const legend = el('div', 'legend');
   legend.textContent =
-    'Red border — the facility cannot be built by the hero\u2019s class. Yellow border — the facility is already chosen in another cell (a different hero, a different slot, or a different level). * — does not fit the current class.';
+    'Red border — the facility is not available to the hero\u2019s class or unchecked faction. Yellow border — the facility is already chosen in another cell (a different hero, a different slot, or a different level). * — does not fit the hero\u2019s class or factions. Dimmed cells are above the hero\u2019s current level.';
   return legend;
+}
+
+function renderPanels(state: AppState, openPanels: ReadonlySet<string>): HTMLElement {
+  const wrap = el('div', 'panels');
+  for (const hero of state.heroes) wrap.appendChild(renderHeroPanel(state, hero, openPanels));
+  return wrap;
+}
+
+function renderHeroPanel(state: AppState, hero: Hero, openPanels: ReadonlySet<string>): HTMLElement {
+  const details = el('details', 'hero-panel');
+  details.dataset.hero = hero.id;
+  details.open = openPanels.has(hero.id);
+  const spent = heroSpent(hero);
+  const chosenCount = chosenFacilities(hero).length;
+  const summary = el('summary');
+  const bastionLabel = hero.bastionName === '' ? 'no bastion name' : hero.bastionName;
+  summary.textContent = `${hero.name} — ${bastionLabel} · Lvl ${String(hero.level)} · ${chosenCount} special(s) · ${spent.gp} GP`;
+  details.appendChild(summary);
+  const grid = el('div', 'panel-grid');
+  grid.append(renderBasicsBlock(hero), renderSpecialsBlock(hero), renderFactionsBlock(hero), renderDefenseBlock(state, hero));
+  details.appendChild(grid);
+  return details;
+}
+
+function renderBasicsBlock(hero: Hero): HTMLElement {
+  const block = el('section', 'panel-block');
+  const h3 = el('h3');
+  h3.textContent = 'Basic Facilities';
+  block.appendChild(h3);
+  if (hero.basics.length === 0) {
+    const p = el('p', 'hint');
+    p.textContent = 'A Bastion starts with two free basics: the first Cramped and the first Roomy cost nothing.';
+    block.appendChild(p);
+  }
+  const ul = el('ul', 'basics-list');
+  hero.basics.forEach((b, index) => {
+    const li = el('li');
+    const label = el('span');
+    label.textContent =
+      b.gp === 0 && b.days === 0
+        ? `${b.type} — ${b.size} (free)`
+        : `${b.type} — ${b.size} (${b.gp} GP, ${b.days} days)`;
+    li.appendChild(label);
+    const enlarge = basicEnlargeCost(b.size);
+    if (enlarge !== null) {
+      const btn = el('button', 'small-btn');
+      btn.type = 'button';
+      btn.textContent = `Enlarge to ${enlarge.to} (+${enlarge.gp} GP / ${enlarge.days}d)`;
+      btn.dataset.action = 'basic-enlarge';
+      btn.dataset.hero = hero.id;
+      btn.dataset.index = String(index);
+      li.appendChild(btn);
+    }
+    const remove = el('button', 'small-btn danger');
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.title = 'Remove';
+    remove.dataset.action = 'basic-remove';
+    remove.dataset.hero = hero.id;
+    remove.dataset.index = String(index);
+    li.appendChild(remove);
+    ul.appendChild(li);
+  });
+  block.appendChild(ul);
+  const add = el('div', 'basics-add');
+  const type = document.createElement('select');
+  type.dataset.role = 'basic-type';
+  for (const t of BASIC_TYPES) {
+    const option = document.createElement('option');
+    option.value = t;
+    option.textContent = t;
+    type.appendChild(option);
+  }
+  const size = document.createElement('select');
+  size.dataset.role = 'basic-size';
+  for (const s of ['Cramped', 'Roomy', 'Vast'] as const) {
+    const option = document.createElement('option');
+    option.value = s;
+    option.textContent = s;
+    size.appendChild(option);
+  }
+  const btn = el('button', 'small-btn');
+  btn.type = 'button';
+  btn.textContent = 'Add';
+  btn.dataset.action = 'basic-add';
+  btn.dataset.hero = hero.id;
+  add.append(type, size, btn);
+  block.appendChild(add);
+  const totals = el('p', 'totals');
+  const cost = heroSpent(hero);
+  totals.textContent = `Basics: ${hero.basics.reduce((gp, b) => gp + b.gp, 0)} GP · ${hero.basics.reduce((d, b) => d + b.days, 0)} days`;
+  block.appendChild(totals);
+  return block;
+}
+
+function renderSpecialsBlock(hero: Hero): HTMLElement {
+  const block = el('section', 'panel-block');
+  const h3 = el('h3');
+  h3.textContent = 'Special Facilities';
+  block.appendChild(h3);
+  const chosen = chosenFacilities(hero);
+  if (chosen.length === 0) {
+    const p = el('p', 'hint');
+    p.textContent = 'Pick special facilities in the table above.';
+    block.appendChild(p);
+  }
+  const ul = el('ul', 'specials-list');
+  const seen = new Set<string>();
+  for (const { name, facility } of chosen) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const li = el('li');
+    const enlarged = hero.enlarged.includes(name);
+    const line = el('span');
+    line.textContent = `${name} (Lvl ${String(facility.level)}) — ${enlarged ? facility.space + ' (enlarged)' : facility.space}`;
+    const metrics = el('span', 'metrics');
+    metrics.textContent = `${facilityHirelings(facility, enlarged)} hireling(s) · Order: ${facility.orders}`;
+    li.append(line, metrics);
+    const orderLabel = document.createElement('label');
+    orderLabel.className = 'order-label';
+    const order = document.createElement('input');
+    order.type = 'checkbox';
+    order.dataset.role = 'order-toggle';
+    order.dataset.hero = hero.id;
+    order.dataset.name = name;
+    order.checked = hero.orders.includes(name);
+    orderLabel.append(order, document.createTextNode(` Issue order this turn`));
+    li.appendChild(orderLabel);
+    const canEnlarge = facility.enlargeNote !== undefined || facility.space.includes(' or ');
+    if (canEnlarge) {
+      const btn = el('button', 'small-btn');
+      btn.type = 'button';
+      btn.textContent = enlarged ? 'Undo enlarge' : `Enlarge (${SPECIAL_ENLARGE_GP} GP)`;
+      btn.dataset.action = 'enlarge-special';
+      btn.dataset.hero = hero.id;
+      btn.dataset.name = name;
+      li.appendChild(btn);
+    }
+    if (facility.enlargeNote !== undefined) {
+      const note = el('div', 'note');
+      note.textContent = facility.enlargeNote;
+      li.appendChild(note);
+    }
+    ul.appendChild(li);
+  }
+  block.appendChild(ul);
+  const totals = el('p', 'totals');
+  totals.textContent = `Hirelings: ${heroHirelings(hero)} · Area: ${heroArea(hero)} sq · Enlarged: ${hero.enlarged.length} × ${SPECIAL_ENLARGE_GP} GP`;
+  block.appendChild(totals);
+  const hint = el('p', 'hint');
+  hint.textContent = 'Whenever you gain a level, you may replace one chosen facility — just re-pick it in the table.';
+  block.appendChild(hint);
+  return block;
+}
+
+function renderFactionsBlock(hero: Hero): HTMLElement {
+  const block = el('section', 'panel-block');
+  const h3 = el('h3');
+  h3.textContent = 'Factions & Renown';
+  block.appendChild(h3);
+  const hint = el('p', 'hint');
+  hint.textContent = 'Facilities requiring a faction you have not joined get a red border.';
+  block.appendChild(hint);
+  for (const group of FACTION_GROUPS) {
+    const groupDiv = el('div', 'faction-group');
+    const label = el('span', 'group-label');
+    label.textContent = group.source;
+    groupDiv.appendChild(label);
+    const chips = el('div', 'chips');
+    for (const item of group.items) {
+      const chip = document.createElement('label');
+      chip.className = 'chip';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.dataset.role = 'faction';
+      checkbox.dataset.hero = hero.id;
+      checkbox.dataset.faction = item;
+      checkbox.checked = hero.factions.includes(item);
+      chip.append(checkbox, document.createTextNode(item));
+      chips.appendChild(chip);
+    }
+    groupDiv.appendChild(chips);
+    block.appendChild(groupDiv);
+  }
+  return block;
+}
+
+function renderDefenseBlock(state: AppState, hero: Hero): HTMLElement {
+  const block = el('section', 'panel-block');
+  const h3 = el('h3');
+  h3.textContent = 'Defense & Bastion Turn';
+  block.appendChild(h3);
+  const defendersRow = el('div', 'row');
+  const defendersLabel = document.createElement('span');
+  defendersLabel.textContent = 'Defenders:';
+  const defenders = document.createElement('input');
+  defenders.type = 'number';
+  defenders.min = '0';
+  defenders.className = 'number-input';
+  defenders.dataset.role = 'defenders';
+  defenders.dataset.hero = hero.id;
+  defenders.value = String(hero.defenders);
+  const capacity = defendersCapacity(hero);
+  const capacityHint = el('span', 'hint');
+  capacityHint.textContent =
+    capacity === null
+      ? 'no defender facilities yet'
+      : `capacity ≈ ${capacity} (Barrack 12, 25 if enlarged; Menagerie 4; Grove 8)`;
+  defendersRow.append(defendersLabel, defenders, capacityHint);
+  block.appendChild(defendersRow);
+  const wallRow = el('div', 'row');
+  const wallLabel = document.createElement('span');
+  wallLabel.textContent = 'Defensive wall:';
+  const squares = document.createElement('input');
+  squares.type = 'number';
+  squares.min = '0';
+  squares.className = 'number-input';
+  squares.dataset.role = 'walls-squares';
+  squares.dataset.hero = hero.id;
+  squares.value = String(hero.walls.squares);
+  const squaresUnit = document.createElement('span');
+  squaresUnit.textContent = '5-ft squares';
+  const enclosed = document.createElement('label');
+  enclosed.className = 'enclosed-label';
+  const enclosedBox = document.createElement('input');
+  enclosedBox.type = 'checkbox';
+  enclosedBox.dataset.role = 'walls-enclosed';
+  enclosedBox.dataset.hero = hero.id;
+  enclosedBox.checked = hero.walls.enclosed;
+  enclosed.append(enclosedBox, document.createTextNode(' fully enclosed (Attack rolls 4 dice instead of 6)'));
+  wallRow.append(wallLabel, squares, squaresUnit, enclosed);
+  block.appendChild(wallRow);
+  const wallCost = el('p', 'hint');
+  wallCost.textContent = `Walls: ${hero.walls.squares * WALL_SQUARE.gp} GP · ${hero.walls.squares * WALL_SQUARE.days} days (250 GP / 10 days per square)`;
+  block.appendChild(wallCost);
+  const turnControls = el('div', 'turn-controls');
+  const takeTurn = el('button', 'take-turn');
+  takeTurn.type = 'button';
+  takeTurn.textContent = 'Take Bastion Turn (Maintain → d100)';
+  takeTurn.dataset.action = 'take-turn';
+  takeTurn.dataset.hero = hero.id;
+  const clearLog = el('button', 'small-btn');
+  clearLog.type = 'button';
+  clearLog.textContent = 'Clear log';
+  clearLog.dataset.action = 'clear-log';
+  clearLog.dataset.hero = hero.id;
+  turnControls.append(takeTurn, clearLog);
+  block.appendChild(turnControls);
+  const log = el('ul', 'event-log');
+  for (const entry of hero.eventLog) {
+    const li = document.createElement('li');
+    li.textContent = `d100 ${String(entry.roll)}: ${entry.name} — ${entry.text}`;
+    log.appendChild(li);
+  }
+  block.appendChild(log);
+  const spent = el('p', 'totals');
+  const totals = heroSpent(hero);
+  spent.textContent = `Total spent: ${totals.gp} GP · ${totals.days} days`;
+  block.appendChild(spent);
+  return block;
 }
