@@ -130,6 +130,16 @@ app.addEventListener('change', (ev) => {
         hero.orders = hero.orders.filter((n) => n !== name);
       }
     });
+  } else if (role === 'shared') {
+    const checkbox = target as HTMLInputElement;
+    update((s) => {
+      s.shared = checkbox.checked;
+      if (!s.shared && s.bastionName !== '') {
+        for (const h of s.heroes) {
+          if (h.bastionName === '') h.bastionName = s.bastionName;
+        }
+      }
+    });
   } else if (role === 'walls-enclosed') {
     const checkbox = target as HTMLInputElement;
     const heroId = checkbox.dataset.hero as string;
@@ -143,6 +153,11 @@ app.addEventListener('change', (ev) => {
 app.addEventListener('input', (ev) => {
   const target = ev.target as HTMLElement;
   const role = target.dataset.role;
+  if (role === 'shared-name') {
+    state.bastionName = (target as HTMLInputElement).value;
+    scheduleSave();
+    return;
+  }
   const heroId = target.dataset.hero;
   if (heroId === undefined) return;
   const hero = state.heroes.find((h) => h.id === heroId);
@@ -241,7 +256,19 @@ app.addEventListener('click', (ev) => {
     update((s) => {
       const hero = findHero(s, heroId);
       if (hero === undefined) return;
-      hero.defenders = Math.max(0, hero.defenders - result.defendersLost);
+      let remaining = result.defendersLost;
+      const own = Math.min(hero.defenders, remaining);
+      hero.defenders -= own;
+      remaining -= own;
+      if (s.shared) {
+        for (const other of s.heroes) {
+          if (remaining === 0) break;
+          if (other.id === heroId) continue;
+          const take = Math.min(other.defenders, remaining);
+          other.defenders -= take;
+          remaining -= take;
+        }
+      }
       hero.eventLog.unshift(result.entry);
       if (hero.eventLog.length > 20) hero.eventLog.length = 20;
     });

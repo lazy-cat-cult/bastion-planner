@@ -7,6 +7,7 @@ import { FACILITIES } from '../src/data/facilities.gen';
 import {
   SOURCES,
   STORAGE_KEY,
+  bastionDefenders,
   basicAddCost,
   basicEnlargeCost,
   chosenFacilities,
@@ -79,10 +80,12 @@ function hero(
   };
 }
 
-function stateWith(heroes: Hero[], sources: Partial<Record<SourceId, boolean>> = {}): AppState {
+function stateWith(heroes: Hero[], sources: Partial<Record<SourceId, boolean>> = {}, shared = false): AppState {
   const defaults = Object.fromEntries(SOURCES.map((s) => [s, true]));
   return {
     sources: { ...defaults, ...sources } as Record<SourceId, boolean>,
+    shared,
+    bastionName: '',
     heroes,
     selected: null,
   };
@@ -495,6 +498,62 @@ describe('persistence', () => {
     const loaded = loadState(storage);
     expect(loaded.heroes.map((h) => h.id)).toContain('h7');
     expect(newHero().id).not.toBe('h7');
+  });
+});
+
+describe('shared bastion', () => {
+  it('defaults to a shared bastion and preserves both values', () => {
+    const storage = fakeStorage();
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ heroes: [{ id: 'x1', name: 'A', heroClass: '', choices: { 5: [] } }] }),
+    );
+    expect(loadState(storage).shared).toBe(true);
+    expect(loadState(storage).bastionName).toBe('');
+    const s = stateWith([hero('h1', '')], {}, false);
+    s.bastionName = 'The Keep';
+    saveState(storage, s);
+    const loaded = loadState(storage);
+    expect(loaded.shared).toBe(false);
+    expect(loaded.bastionName).toBe('The Keep');
+  });
+
+  it('pools defenders across heroes when shared', () => {
+    const s1 = stateWith([hero('h1', '', {}, { defenders: 2 }), hero('h2', '', {}, { defenders: 5 })], {}, true);
+    expect(bastionDefenders(s1, 'h1')).toBe(7);
+    const s2 = stateWith([hero('h1', '', {}, { defenders: 2 }), hero('h2', '', {}, { defenders: 5 })], {}, false);
+    expect(bastionDefenders(s2, 'h1')).toBe(2);
+  });
+
+  it('an attack keeps a shared bastion online while the pool has defenders', () => {
+    const heroes = () => [
+      hero('h1', '', { 5: ['Library'] }, { defenders: 0 }),
+      hero('h2', '', {}, { defenders: 5 }),
+    ];
+    const roll = () => {
+      const seq = [0.515, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.0];
+      let i = 0;
+      return () => seq[i++] ?? 0.5;
+    };
+    const sharedResult = resolveTurn(stateWith(heroes(), {}, true), 'h1', roll());
+    expect(sharedResult.entry.name).toBe('Attack');
+    expect(sharedResult.offline).toBeNull();
+    const soloResult = resolveTurn(stateWith(heroes(), {}, false), 'h1', roll());
+    expect(soloResult.offline).toBe('Library');
+  });
+
+  it('a request for aid uses the shared defender pool', () => {
+    const s = stateWith(
+      [hero('h1', '', { 5: ['Barrack'] }, { defenders: 0 }), hero('h2', '', {}, { defenders: 3 })],
+      {},
+      true,
+    );
+    const seq = [0.95, 0.55, 0.85, 0.3];
+    let i = 0;
+    const result = resolveTurn(s, 'h1', () => seq[i++] ?? 0.5);
+    expect(result.entry.name).toBe('Request for Aid');
+    expect(result.entry.text).toContain('success');
+    expect(result.defendersLost).toBe(0);
   });
 });
 

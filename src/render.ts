@@ -157,6 +157,23 @@ function renderTop(state: AppState): HTMLElement {
     label.append(checkbox, document.createTextNode(source));
     bar.appendChild(label);
   }
+  const sharedToggle = document.createElement('label');
+  sharedToggle.className = 'shared-toggle';
+  const sharedBox = document.createElement('input');
+  sharedBox.type = 'checkbox';
+  sharedBox.dataset.role = 'shared';
+  sharedBox.checked = state.shared;
+  sharedToggle.append(sharedBox, document.createTextNode(' One shared Bastion'));
+  bar.appendChild(sharedToggle);
+  if (state.shared) {
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.className = 'bastion-name-global';
+    name.value = state.bastionName;
+    name.placeholder = 'Bastion name';
+    name.dataset.role = 'shared-name';
+    bar.appendChild(name);
+  }
   const reset = el('button', 'reset');
   reset.type = 'button';
   reset.textContent = 'Reset';
@@ -178,7 +195,20 @@ function renderTop(state: AppState): HTMLElement {
   importBtn.dataset.action = 'import-json';
   bar.appendChild(importBtn);
   top.appendChild(bar);
+  if (state.shared) top.appendChild(renderSharedSummary(state));
   return top;
+}
+
+function renderSharedSummary(state: AppState): HTMLElement {
+  const line = el('div', 'shared-summary');
+  const totalSpecials = state.heroes.reduce((n, h) => n + chosenFacilities(h).length, 0);
+  const totalHirelings = state.heroes.reduce((n, h) => n + heroHirelings(h), 0);
+  const totalArea = state.heroes.reduce((n, h) => n + heroArea(h), 0);
+  const totalDefenders = state.heroes.reduce((n, h) => n + h.defenders, 0);
+  const totalGp = state.heroes.reduce((n, h) => n + heroSpent(h).gp, 0);
+  const name = state.bastionName === '' ? 'unnamed' : state.bastionName;
+  line.textContent = `Shared bastion "${name}": ${totalSpecials} special facilities · ${totalHirelings} hirelings · ${totalArea} sq · ${totalDefenders} defenders · ${totalGp} GP`;
+  return line;
 }
 
 function renderHeroHead(state: AppState, hero: Hero): HTMLElement {
@@ -190,13 +220,6 @@ function renderHeroHead(state: AppState, hero: Hero): HTMLElement {
   name.placeholder = 'Hero name';
   name.dataset.role = 'hero-name';
   name.dataset.hero = hero.id;
-  const bastion = document.createElement('input');
-  bastion.type = 'text';
-  bastion.className = 'bastion-name';
-  bastion.value = hero.bastionName;
-  bastion.placeholder = 'Bastion name';
-  bastion.dataset.role = 'bastion-name';
-  bastion.dataset.hero = hero.id;
   const controls = el('div', 'controls');
   const cls = document.createElement('select');
   cls.className = 'hero-class';
@@ -229,7 +252,18 @@ function renderHeroHead(state: AppState, hero: Hero): HTMLElement {
   remove.dataset.hero = hero.id;
   remove.disabled = state.heroes.length <= 1;
   controls.append(cls, level, remove);
-  th.append(name, bastion, controls);
+  if (state.shared) {
+    th.append(name, controls);
+  } else {
+    const bastion = document.createElement('input');
+    bastion.type = 'text';
+    bastion.className = 'bastion-name';
+    bastion.value = hero.bastionName;
+    bastion.placeholder = 'Bastion name';
+    bastion.dataset.role = 'bastion-name';
+    bastion.dataset.hero = hero.id;
+    th.append(name, bastion, controls);
+  }
   return th;
 }
 
@@ -341,7 +375,14 @@ function renderHeroPanel(state: AppState, hero: Hero, openPanels: ReadonlySet<st
   const spent = heroSpent(hero);
   const chosenCount = chosenFacilities(hero).length;
   const summary = el('summary');
-  const bastionLabel = hero.bastionName === '' ? 'no bastion name' : hero.bastionName;
+  const bastionLabel =
+    state.shared
+      ? state.bastionName === ''
+        ? 'no bastion name'
+        : state.bastionName
+      : hero.bastionName === ''
+        ? 'no bastion name'
+        : hero.bastionName;
   summary.textContent = `${hero.name} — ${bastionLabel} · Lvl ${String(hero.level)} · ${chosenCount} special(s) · ${spent.gp} GP`;
   details.appendChild(summary);
   const grid = el('div', 'panel-grid');

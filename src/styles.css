@@ -26,6 +26,10 @@ button { font: inherit; cursor: pointer; }
 .reset { padding: 4px 12px; margin-left: auto; }
 .bar-btn { padding: 4px 12px; }
 
+.shared-toggle { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.bastion-name-global { font: inherit; padding: 3px 6px; min-width: 200px; }
+.shared-summary { color: var(--muted); font-size: 0.9rem; margin: 10px 0 12px; }
+
 .table-wrap { max-width: 1440px; margin: 0 auto; overflow-x: auto; }
 table.plan { border-collapse: separate; border-spacing: 0; }
 table.plan th, table.plan td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }

@@ -68,6 +68,8 @@ export function defaultState(): AppState {
   heroSeq = 0;
   return {
     sources: Object.fromEntries(SOURCES.map((s) => [s, true])) as Record<SourceId, boolean>,
+    shared: true,
+    bastionName: '',
     heroes: [newHero(), newHero(), newHero(), newHero()],
     selected: null,
   };
@@ -178,7 +180,13 @@ export function parseState(raw: string): AppState {
     ) {
       selected = { heroId: sel.heroId, level: sel.level, slot: sel.slot };
     }
-    return { sources, heroes, selected };
+    return {
+      sources,
+      shared: typeof parsed.shared === 'boolean' ? parsed.shared : true,
+      bastionName: typeof parsed.bastionName === 'string' ? parsed.bastionName : '',
+      heroes,
+      selected,
+    };
   } catch {
     return defaultState();
   }
@@ -266,6 +274,13 @@ export function defendersCapacity(hero: Hero): number | null {
     else if (name === 'Emerald Enclave Grove') cap = (cap ?? 0) + 8;
   }
   return cap;
+}
+
+export function bastionDefenders(state: AppState, heroId: string): number {
+  const hero = state.heroes.find((h) => h.id === heroId);
+  if (hero === undefined) return 0;
+  if (!state.shared) return hero.defenders;
+  return state.heroes.reduce((sum, h) => sum + h.defenders, 0);
 }
 
 export function basicAddCost(hero: Hero, size: BasicSize): { gp: number; days: number } {
@@ -363,6 +378,7 @@ export function resolveTurn(state: AppState, heroId: string, rng: () => number =
   let defendersLost = 0;
   let offline: string | null = null;
   const names = chosenFacilities(hero).map((c) => c.name);
+  const pool = bastionDefenders(state, heroId);
   const die = (sides: number): number => Math.floor(rng() * sides) + 1;
   const pickFacility = (): string | null => {
     if (names.length === 0) return null;
@@ -376,7 +392,7 @@ export function resolveTurn(state: AppState, heroId: string, rng: () => number =
       for (let i = 0; i < dice; i += 1) rolls.push(die(sides));
       defendersLost = rolls.filter((r) => r === 1).length;
       details.push(`rolled ${dice}d${sides}: [${rolls.join(', ')}] — ${defendersLost} defender(s) lost`);
-      if (hero.defenders === 0 || hero.defenders - defendersLost <= 0) offline = pickFacility();
+      if (pool === 0 || pool - defendersLost <= 0) offline = pickFacility();
       if (offline !== null) details.push(`${offline} is shut down until your next Bastion turn`);
       break;
     }
@@ -410,7 +426,7 @@ export function resolveTurn(state: AppState, heroId: string, rng: () => number =
       break;
     }
     case 'Request for Aid': {
-      const sent = Math.min(2, hero.defenders);
+      const sent = Math.min(2, pool);
       if (sent === 0) {
         details.push('no defenders available to send');
         break;

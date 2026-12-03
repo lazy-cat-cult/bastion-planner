@@ -79,6 +79,8 @@ export interface CellRef {
 
 export interface AppState {
   sources: Record<SourceId, boolean>;
+  shared: boolean;
+  bastionName: string;
   heroes: Hero[];
   selected: CellRef | null;
 }
