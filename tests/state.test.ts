@@ -166,10 +166,13 @@ describe('isSelectedElsewhere', () => {
     expect(isSelectedElsewhere(s, 'h2', 5, 0)).toBe(true);
   });
 
-  it('ignores facilities that allow multiple instances', () => {
+  it('flags repeats of facilities that legally allow multiples', () => {
     const s = stateWith([hero('h1', '', { 5: ['Garden', 'Garden'] })]);
-    expect(isSelectedElsewhere(s, 'h1', 5, 0)).toBe(false);
-    expect(isSelectedElsewhere(s, 'h1', 5, 1)).toBe(false);
+    expect(isSelectedElsewhere(s, 'h1', 5, 0)).toBe(true);
+    expect(isSelectedElsewhere(s, 'h1', 5, 1)).toBe(true);
+    const cross = stateWith([hero('h1', '', { 5: ['Garden'] }), hero('h2', '', { 9: ['Garden'] })]);
+    expect(isSelectedElsewhere(cross, 'h1', 5, 0)).toBe(true);
+    expect(isSelectedElsewhere(cross, 'h2', 9, 0)).toBe(true);
   });
 
   it('flags a duplicate in another slot of the same level', () => {

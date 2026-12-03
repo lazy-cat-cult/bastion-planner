@@ -1,5 +1,5 @@
 import { BASIC_TYPES, SPECIAL_ENLARGE_GP, WALL_SQUARE } from './data/basics';
-import { facilityFits } from './data/classRules';
+import { facilityFits, MULTIPLE_ALLOWED } from './data/classRules';
 import { FACTION_GROUPS } from './data/factions';
 import { LEVEL_GATES } from './data/levelGates';
 import {
@@ -347,7 +347,9 @@ function renderCell(state: AppState, hero: Hero, level: LevelRow): HTMLElement {
 function renderLegend(): HTMLElement {
   const legend = el('div', 'legend');
   legend.textContent =
-    'Red border — the facility is not available to the hero\u2019s class or unchecked faction. Yellow border — the facility is already chosen in another cell (a different hero, a different slot, or a different level). * — does not fit the hero\u2019s class or factions. Dimmed cells are above the hero\u2019s current level.';
+    'Red border — the facility is not available to the hero\u2019s class or unchecked faction. Yellow border — the facility is already chosen in another cell (a different hero, a different slot, or a different level). * — does not fit the hero\u2019s class or factions. Dimmed cells are above the hero\u2019s current level. Barrack, Garden, Stable, and Training Area may legally repeat (' +
+    MULTIPLE_ALLOWED.join(', ') +
+    ') — the yellow flag on them is just a reminder.';
   return legend;
 }
 

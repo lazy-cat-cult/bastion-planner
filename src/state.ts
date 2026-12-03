@@ -1,4 +1,4 @@
-import { facilityFits, MULTIPLE_ALLOWED } from './data/classRules';
+import { facilityFits } from './data/classRules';
 import { BASIC_COST, BASIC_TYPES, ENLARGE_COST, SPECIAL_ENLARGE_GP, WALL_SQUARE } from './data/basics';
 import { EVENTS } from './data/events';
 import { FACTIONS } from './data/factions';
@@ -335,7 +335,7 @@ export function isSelectedElsewhere(state: AppState, heroId: string, level: Leve
   const hero = state.heroes.find((h) => h.id === heroId);
   if (hero === undefined) return false;
   const name = hero.choices[level][slot];
-  if (name === undefined || MULTIPLE_ALLOWED.includes(name)) return false;
+  if (name === undefined) return false;
   return state.heroes.some((h) =>
     LEVELS.some((lv) => {
       const choices = h.choices[lv];
