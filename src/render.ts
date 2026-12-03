@@ -157,23 +157,6 @@ function renderTop(state: AppState): HTMLElement {
     label.append(checkbox, document.createTextNode(source));
     bar.appendChild(label);
   }
-  const sharedToggle = document.createElement('label');
-  sharedToggle.className = 'shared-toggle';
-  const sharedBox = document.createElement('input');
-  sharedBox.type = 'checkbox';
-  sharedBox.dataset.role = 'shared';
-  sharedBox.checked = state.shared;
-  sharedToggle.append(sharedBox, document.createTextNode(' One shared Bastion'));
-  bar.appendChild(sharedToggle);
-  if (state.shared) {
-    const name = document.createElement('input');
-    name.type = 'text';
-    name.className = 'bastion-name-global';
-    name.value = state.bastionName;
-    name.placeholder = 'Bastion name';
-    name.dataset.role = 'shared-name';
-    bar.appendChild(name);
-  }
   const reset = el('button', 'reset');
   reset.type = 'button';
   reset.textContent = 'Reset';
@@ -195,20 +178,38 @@ function renderTop(state: AppState): HTMLElement {
   importBtn.dataset.action = 'import-json';
   bar.appendChild(importBtn);
   top.appendChild(bar);
-  if (state.shared) top.appendChild(renderSharedSummary(state));
+  top.appendChild(renderBastionBar(state));
   return top;
 }
 
-function renderSharedSummary(state: AppState): HTMLElement {
-  const line = el('div', 'shared-summary');
-  const totalSpecials = state.heroes.reduce((n, h) => n + chosenFacilities(h).length, 0);
-  const totalHirelings = state.heroes.reduce((n, h) => n + heroHirelings(h), 0);
-  const totalArea = state.heroes.reduce((n, h) => n + heroArea(h), 0);
-  const totalDefenders = state.heroes.reduce((n, h) => n + h.defenders, 0);
-  const totalGp = state.heroes.reduce((n, h) => n + heroSpent(h).gp, 0);
-  const name = state.bastionName === '' ? 'unnamed' : state.bastionName;
-  line.textContent = `Shared bastion "${name}": ${totalSpecials} special facilities · ${totalHirelings} hirelings · ${totalArea} sq · ${totalDefenders} defenders · ${totalGp} GP`;
-  return line;
+function renderBastionBar(state: AppState): HTMLElement {
+  const bar = el('div', 'bastion-bar');
+  const toggle = document.createElement('label');
+  toggle.className = 'shared-toggle';
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.dataset.role = 'shared';
+  checkbox.checked = state.shared;
+  toggle.append(checkbox, document.createTextNode(' One shared Bastion'));
+  bar.appendChild(toggle);
+  if (state.shared) {
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.className = 'bastion-name-global';
+    name.value = state.bastionName;
+    name.placeholder = 'Bastion name';
+    name.dataset.role = 'shared-name';
+    const summary = el('span', 'shared-summary');
+    const totalSpecials = state.heroes.reduce((n, h) => n + chosenFacilities(h).length, 0);
+    const totalHirelings = state.heroes.reduce((n, h) => n + heroHirelings(h), 0);
+    const totalArea = state.heroes.reduce((n, h) => n + heroArea(h), 0);
+    const totalDefenders = state.heroes.reduce((n, h) => n + h.defenders, 0);
+    const totalGp = state.heroes.reduce((n, h) => n + heroSpent(h).gp, 0);
+    const label = state.bastionName === '' ? 'unnamed' : state.bastionName;
+    summary.textContent = `"${label}" — ${totalSpecials} special facilities · ${totalHirelings} hirelings · ${totalArea} sq · ${totalDefenders} defenders · ${totalGp} GP`;
+    bar.append(name, summary);
+  }
+  return bar;
 }
 
 function renderHeroHead(state: AppState, hero: Hero): HTMLElement {

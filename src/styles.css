@@ -27,8 +27,20 @@ button { font: inherit; cursor: pointer; }
 .bar-btn { padding: 4px 12px; }
 
 .shared-toggle { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.bastion-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-left: 4px solid #607d8b;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
 .bastion-name-global { font: inherit; padding: 3px 6px; min-width: 200px; }
-.shared-summary { color: var(--muted); font-size: 0.9rem; margin: 10px 0 12px; }
+.shared-summary { color: var(--muted); font-size: 0.88rem; }
 
 .table-wrap { max-width: 1440px; margin: 0 auto; overflow-x: auto; }
 table.plan { border-collapse: separate; border-spacing: 0; }
