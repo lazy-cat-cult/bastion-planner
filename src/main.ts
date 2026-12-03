@@ -94,7 +94,7 @@ app.addEventListener('click', (ev) => {
       if (s.selected !== null && s.selected.heroId === heroId) s.selected = null;
     });
   } else if (action === 'reset') {
-    if (window.confirm('Сбросить всё планирование?')) {
+    if (window.confirm('Reset all planning?')) {
       state = defaultState();
       saveState(storage, state);
       renderAll();

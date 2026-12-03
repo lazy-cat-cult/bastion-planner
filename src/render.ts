@@ -17,7 +17,7 @@ export function renderCard(card: HTMLElement, state: AppState): void {
   if (facility === undefined) {
     card.classList.add('empty');
     const p = document.createElement('p');
-    p.textContent = 'Выберите строение в таблице, чтобы увидеть его свойства.';
+    p.textContent = 'Select a facility in the table to see its properties.';
     card.appendChild(p);
     return;
   }
@@ -28,12 +28,12 @@ export function renderCard(card: HTMLElement, state: AppState): void {
   const meta = document.createElement('dl');
   meta.className = 'meta';
   const rows: [string, string][] = [
-    ['Источник', facility.source + ', стр. ' + String(facility.page)],
-    ['Уровень', String(facility.level)],
-    ['Размер', facility.space],
-    ['Наёмники', facility.hirelings],
-    ['Приказы', facility.orders],
-    ['Требование', facility.prerequisite],
+    ['Source', facility.source + ', p. ' + String(facility.page)],
+    ['Level', String(facility.level)],
+    ['Space', facility.space],
+    ['Hirelings', facility.hirelings],
+    ['Orders', facility.orders],
+    ['Prerequisite', facility.prerequisite],
   ];
   for (const [term, value] of rows) {
     const dt = document.createElement('dt');
@@ -54,12 +54,12 @@ export function renderCard(card: HTMLElement, state: AppState): void {
   const gates = LEVEL_GATES[facility.name];
   if (gates !== undefined && gates.length > 0) {
     const h3 = document.createElement('h3');
-    h3.textContent = 'Апгрейды по уровням';
+    h3.textContent = 'Level Unlocks';
     const ul = document.createElement('ul');
     ul.className = 'gates';
     for (const gate of [...gates].sort((a, b) => a.level - b.level)) {
       const li = document.createElement('li');
-      li.textContent = 'Уровень ' + String(gate.level) + ': ' + gate.text;
+      li.textContent = 'Level ' + String(gate.level) + ': ' + gate.text;
       ul.appendChild(li);
     }
     card.append(h3, ul);
@@ -75,7 +75,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string): 
 function renderTop(state: AppState): HTMLElement {
   const top = el('div', 'top');
   const h1 = document.createElement('h1');
-  h1.textContent = 'Бастионы D&D 2024 — планировщик';
+  h1.textContent = 'D&D 2024 Bastion Planner';
   top.appendChild(h1);
   const bar = el('div', 'sources');
   for (const source of SOURCES) {
@@ -91,7 +91,7 @@ function renderTop(state: AppState): HTMLElement {
   }
   const reset = el('button', 'reset');
   reset.type = 'button';
-  reset.textContent = 'Сбросить';
+  reset.textContent = 'Reset';
   reset.dataset.action = 'reset';
   bar.appendChild(reset);
   top.appendChild(bar);
@@ -104,7 +104,7 @@ function renderHeroHead(state: AppState, hero: Hero): HTMLElement {
   name.type = 'text';
   name.className = 'hero-name';
   name.value = hero.name;
-  name.placeholder = 'Имя героя';
+  name.placeholder = 'Hero name';
   name.dataset.role = 'hero-name';
   name.dataset.hero = hero.id;
   const controls = el('div', 'controls');
@@ -115,14 +115,14 @@ function renderHeroHead(state: AppState, hero: Hero): HTMLElement {
   for (const heroClass of CLASSES) {
     const option = document.createElement('option');
     option.value = heroClass;
-    option.textContent = heroClass === '' ? '— класс —' : heroClass;
+    option.textContent = heroClass === '' ? '— class —' : heroClass;
     option.selected = hero.heroClass === heroClass;
     cls.appendChild(option);
   }
   const remove = el('button', 'remove-hero');
   remove.type = 'button';
   remove.textContent = '×';
-  remove.title = 'Удалить героя';
+  remove.title = 'Remove hero';
   remove.dataset.action = 'remove-hero';
   remove.dataset.hero = hero.id;
   remove.disabled = state.heroes.length <= 1;
@@ -136,13 +136,13 @@ function renderTable(state: AppState): HTMLElement {
   const thead = document.createElement('thead');
   const headRow = el('tr');
   const corner = el('th', 'corner');
-  corner.textContent = 'Уровень';
+  corner.textContent = 'Level';
   headRow.appendChild(corner);
   for (const hero of state.heroes) headRow.appendChild(renderHeroHead(state, hero));
   const addCol = el('th', 'add-col');
   const add = el('button', 'add-hero');
   add.type = 'button';
-  add.textContent = '+ Герой';
+  add.textContent = '+ Hero';
   add.dataset.action = 'add-hero';
   addCol.appendChild(add);
   headRow.appendChild(addCol);
@@ -152,7 +152,7 @@ function renderTable(state: AppState): HTMLElement {
   for (const level of LEVELS) {
     const row = el('tr');
     const th = el('th', 'level');
-    th.append(document.createTextNode('Ур. ' + String(level)));
+    th.append(document.createTextNode('Lvl. ' + String(level)));
     if (SLOTS[level] > 1) {
       const hint = el('span', 'slots-hint');
       hint.textContent = '×' + String(SLOTS[level]);
@@ -218,6 +218,6 @@ function renderCell(state: AppState, hero: Hero, level: LevelRow): HTMLElement {
 function renderLegend(): HTMLElement {
   const legend = el('div', 'legend');
   legend.textContent =
-    'Красная рамка — строение недоступно классу героя. Жёлтая рамка — строение уже выбрано в другой ячейке (у другого героя, в другом слоте или на другом уровне). «*» — не подходит текущему классу.';
+    'Red border — the facility cannot be built by the hero\u2019s class. Yellow border — the facility is already chosen in another cell (a different hero, a different slot, or a different level). * — does not fit the current class.';
   return legend;
 }

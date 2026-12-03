@@ -35,7 +35,7 @@ export function newHero(): Hero {
   heroSeq += 1;
   return {
     id: 'h' + String(heroSeq),
-    name: 'Герой ' + String(heroSeq),
+    name: 'Hero ' + String(heroSeq),
     heroClass: '',
     choices: { 5: [], 9: [], 13: [], 17: [] },
   };
@@ -69,7 +69,7 @@ function normalizeHero(raw: Partial<Hero> | undefined, index: number): Hero {
   const rawClass = raw?.heroClass;
   return {
     id: typeof raw?.id === 'string' && raw.id !== '' ? raw.id : 'h' + String(index + 1),
-    name: typeof raw?.name === 'string' ? raw.name : 'Герой ' + String(index + 1),
+    name: typeof raw?.name === 'string' ? raw.name : 'Hero ' + String(index + 1),
     heroClass: CLASSES.includes(rawClass as HeroClass) ? (rawClass as HeroClass) : '',
     choices,
   };
