@@ -160,6 +160,16 @@ function renderTop(state: AppState): HTMLElement {
   return top;
 }
 
+export function sharedSummaryText(state: AppState): string {
+  const totalSpecials = state.heroes.reduce((n, h) => n + chosenFacilities(h).length, 0);
+  const totalHirelings = state.heroes.reduce((n, h) => n + heroHirelings(h), 0);
+  const totalArea = state.heroes.reduce((n, h) => n + heroArea(h), 0);
+  const totalDefenders = state.heroes.reduce((n, h) => n + h.defenders, 0);
+  const totalGp = state.heroes.reduce((n, h) => n + heroSpent(h).gp, 0);
+  const label = state.bastionName === '' ? 'unnamed' : state.bastionName;
+  return `"${label}" — ${totalSpecials} special facilities · ${totalHirelings} hirelings · ${totalArea} sq · ${totalDefenders} defenders · ${totalGp} GP`;
+}
+
 function renderBastionBar(state: AppState): HTMLElement {
   const bar = el('div', 'bastion-bar');
   const toggle = document.createElement('label');
@@ -178,13 +188,7 @@ function renderBastionBar(state: AppState): HTMLElement {
     name.placeholder = 'Bastion name';
     name.dataset.role = 'shared-name';
     const summary = el('span', 'shared-summary');
-    const totalSpecials = state.heroes.reduce((n, h) => n + chosenFacilities(h).length, 0);
-    const totalHirelings = state.heroes.reduce((n, h) => n + heroHirelings(h), 0);
-    const totalArea = state.heroes.reduce((n, h) => n + heroArea(h), 0);
-    const totalDefenders = state.heroes.reduce((n, h) => n + h.defenders, 0);
-    const totalGp = state.heroes.reduce((n, h) => n + heroSpent(h).gp, 0);
-    const label = state.bastionName === '' ? 'unnamed' : state.bastionName;
-    summary.textContent = `"${label}" — ${totalSpecials} special facilities · ${totalHirelings} hirelings · ${totalArea} sq · ${totalDefenders} defenders · ${totalGp} GP`;
+    summary.textContent = sharedSummaryText(state);
     bar.append(name, summary);
   }
   return bar;
@@ -323,14 +327,10 @@ function renderCell(state: AppState, hero: Hero, level: LevelRow): HTMLElement {
     }
     slotDiv.appendChild(select);
     td.appendChild(slotDiv);
-  }
-  const sel = state.selected;
-  if (sel !== null && sel.heroId === hero.id && sel.level === level) {
-    const chosenName = choices[sel.slot] ?? null;
-    if (chosenName !== null) {
-      const facility = facilityByName(chosenName);
+    if (name !== null) {
+      const facility = facilityByName(name);
       if (facility !== undefined) {
-        td.appendChild(buildCellCard(facility, hero.enlarged.includes(chosenName)));
+        td.appendChild(buildCellCard(facility, hero.enlarged.includes(name)));
       }
     }
   }
@@ -357,13 +357,9 @@ function renderPanels(state: AppState, openPanels: ReadonlySet<string>): HTMLEle
   return wrap;
 }
 
-function renderHeroPanel(state: AppState, hero: Hero, openPanels: ReadonlySet<string>): HTMLElement {
-  const details = el('details', 'hero-panel');
-  details.dataset.hero = hero.id;
-  details.open = openPanels.has(hero.id);
+export function heroSummaryText(state: AppState, hero: Hero): string {
   const spent = heroSpent(hero);
   const chosenCount = chosenFacilities(hero).length;
-  const summary = el('summary');
   const bastionLabel =
     state.shared
       ? state.bastionName === ''
@@ -372,10 +368,18 @@ function renderHeroPanel(state: AppState, hero: Hero, openPanels: ReadonlySet<st
       : hero.bastionName === ''
         ? 'no bastion name'
         : hero.bastionName;
-  summary.textContent = `${hero.name} — ${bastionLabel} · Lvl ${String(hero.level)} · ${chosenCount} special(s) · ${spent.gp} GP`;
+  return `${hero.name} — ${bastionLabel} · Lvl ${String(hero.level)} · ${chosenCount} special(s) · ${spent.gp} GP`;
+}
+
+function renderHeroPanel(state: AppState, hero: Hero, openPanels: ReadonlySet<string>): HTMLElement {
+  const details = el('details', 'hero-panel');
+  details.dataset.hero = hero.id;
+  details.open = openPanels.has(hero.id);
+  const summary = el('summary');
+  summary.textContent = heroSummaryText(state, hero);
   details.appendChild(summary);
   const grid = el('div', 'panel-grid');
-  grid.append(renderBasicsBlock(hero), renderSpecialsBlock(hero), renderFactionsBlock(hero), renderDefenseBlock(state, hero));
+  grid.append(renderBasicsBlock(hero), renderSpecialsBlock(hero), renderFactionsBlock(state, hero), renderDefenseBlock(state, hero));
   details.appendChild(grid);
   return details;
 }
@@ -511,15 +515,22 @@ function renderSpecialsBlock(hero: Hero): HTMLElement {
   return block;
 }
 
-function renderFactionsBlock(hero: Hero): HTMLElement {
+function renderFactionsBlock(state: AppState, hero: Hero): HTMLElement {
   const block = el('section', 'panel-block');
   const h3 = el('h3');
   h3.textContent = 'Factions & Renown';
   block.appendChild(h3);
+  const visibleGroups = FACTION_GROUPS.filter((g) => state.sources[g.source]);
+  if (visibleGroups.length === 0) {
+    const empty = el('p', 'hint');
+    empty.textContent = 'Enable a faction source (FRHoF, AU, or EFA) in the filter above to pick factions.';
+    block.appendChild(empty);
+    return block;
+  }
   const hint = el('p', 'hint');
   hint.textContent = 'Facilities requiring a faction you have not joined get a red border.';
   block.appendChild(hint);
-  for (const group of FACTION_GROUPS) {
+  for (const group of visibleGroups) {
     const groupDiv = el('div', 'faction-group');
     const label = el('span', 'group-label');
     label.textContent = group.source;
@@ -589,6 +600,7 @@ function renderDefenseBlock(state: AppState, hero: Hero): HTMLElement {
   wallRow.append(wallLabel, squares, squaresUnit, enclosed);
   block.appendChild(wallRow);
   const wallCost = el('p', 'hint');
+  wallCost.dataset.role = 'wall-cost';
   wallCost.textContent = `Walls: ${hero.walls.squares * WALL_SQUARE.gp} GP · ${hero.walls.squares * WALL_SQUARE.days} days (250 GP / 10 days per square)`;
   block.appendChild(wallCost);
   const turnControls = el('div', 'turn-controls');
@@ -612,6 +624,7 @@ function renderDefenseBlock(state: AppState, hero: Hero): HTMLElement {
   }
   block.appendChild(log);
   const spent = el('p', 'totals');
+  spent.dataset.role = 'spent-total';
   const totals = heroSpent(hero);
   spent.textContent = `Total spent: ${totals.gp} GP · ${totals.days} days`;
   block.appendChild(spent);

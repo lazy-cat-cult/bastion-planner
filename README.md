@@ -9,7 +9,7 @@ Live: <https://lazy-cat-cult.github.io/bastion-planner/>
 - Party planning table: one column per hero (class, bastion name, current level), rows for levels 5/9/13/17 with 2/2/1/1 special facility slots (2 → 4 → 5 → 6 total).
 - One shared Bastion option (on by default): a single bastion name for the whole party and a pooled defender count for Bastion events; turn it off to give each hero their own bastion.
 - Source filter (DMG'24, AU, EFA, FRHoF, RHW); facilities unavailable to the hero's class or faction get a red border, picks duplicated in another cell get a yellow one.
-- The selected facility's description appears right below its dropdown — full text plus per-level unlock entries for facilities that improve at higher levels.
+- Every chosen facility keeps its description right below its own dropdown — full text plus per-level unlock entries for facilities that improve at higher levels.
 - Basic facilities with the DMG costs (the first Cramped and the first Roomy are free), special facility enlargement (2,000 GP), defensive walls, hirelings/area/defender summaries.
 - Bastion turn tracker: issue orders to facilities, roll the d100 Bastion Events table with automatic Attack resolution (stocked Armory rolls d8s, enclosed walls reduce the dice pool), per-hero event log.
 - DM tools: standalone d100 event rolls and attack dice.

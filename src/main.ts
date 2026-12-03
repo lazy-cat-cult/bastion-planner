@@ -1,5 +1,6 @@
-import { basicAddCost, basicEnlargeCost, defaultState, decodeState, encodeState, facilityByName, loadState, newHero, parseState, resolveTurn, saveState } from './state';
-import { buildCellCard, render, renderDmTools } from './render';
+import { basicAddCost, basicEnlargeCost, defaultState, decodeState, encodeState, heroSpent, loadState, newHero, parseState, resolveTurn, saveState } from './state';
+import { heroSummaryText, render, renderDmTools, sharedSummaryText } from './render';
+import { WALL_SQUARE } from './data/basics';
 import { EVENTS } from './data/events';
 import { LEVELS, SLOTS } from './types';
 import type { AppState, BasicSize, Hero, HeroClass, LevelRow, SourceId } from './types';
@@ -154,6 +155,8 @@ app.addEventListener('input', (ev) => {
   if (role === 'shared-name') {
     state.bastionName = (target as HTMLInputElement).value;
     scheduleSave();
+    refreshSharedSummary();
+    refreshPanelSummaries();
     return;
   }
   const heroId = target.dataset.hero;
@@ -163,17 +166,22 @@ app.addEventListener('input', (ev) => {
   if (role === 'hero-name') {
     hero.name = (target as HTMLInputElement).value;
     scheduleSave();
+    refreshPanelSummary(heroId);
   } else if (role === 'bastion-name') {
     hero.bastionName = (target as HTMLInputElement).value;
     scheduleSave();
+    refreshPanelSummary(heroId);
   } else if (role === 'defenders') {
     const value = Math.max(0, Math.floor(Number((target as HTMLInputElement).value) || 0));
     hero.defenders = Math.min(value, 999);
     scheduleSave();
+    refreshSharedSummary();
   } else if (role === 'walls-squares') {
     const value = Math.max(0, Math.floor(Number((target as HTMLInputElement).value) || 0));
     hero.walls.squares = Math.min(value, 999);
     scheduleSave();
+    refreshSharedSummary();
+    refreshPanelLines(heroId);
   }
 });
 
@@ -334,23 +342,42 @@ app.addEventListener('focusin', (ev) => {
     slot < SLOTS[level]
   ) {
     state.selected = { heroId, level, slot };
-    moveInlineCard(target.closest('.slot'));
+    app.querySelectorAll('.slot.selected').forEach((s) => s.classList.remove('selected'));
+    const slotDiv = target.closest('.slot');
+    if (slotDiv !== null) slotDiv.classList.add('selected');
   }
 });
 
-function moveInlineCard(slot: HTMLElement | null): void {
-  app.querySelectorAll('.cell-card').forEach((c) => c.remove());
-  const sel = state.selected;
-  if (sel === null || slot === null) return;
-  const hero = state.heroes.find((h) => h.id === sel.heroId);
+function refreshSharedSummary(): void {
+  const summary = app.querySelector('.shared-summary');
+  if (summary !== null) summary.textContent = sharedSummaryText(state);
+}
+
+function refreshPanelSummaries(): void {
+  for (const hero of state.heroes) refreshPanelSummary(hero.id);
+}
+
+function refreshPanelSummary(heroId: string): void {
+  const hero = state.heroes.find((h) => h.id === heroId);
   if (hero === undefined) return;
-  const name = hero.choices[sel.level][sel.slot] ?? null;
-  if (name === null) return;
-  const facility = facilityByName(name);
-  if (facility === undefined) return;
-  const card = buildCellCard(facility, hero.enlarged.includes(name));
-  slot.after(card);
-  card.scrollIntoView({ block: 'nearest' });
+  const summary = app.querySelector(`details.hero-panel[data-hero="${heroId}"] summary`);
+  if (summary !== null) summary.textContent = heroSummaryText(state, hero);
+}
+
+function refreshPanelLines(heroId: string): void {
+  const panel = app.querySelector(`details.hero-panel[data-hero="${heroId}"]`);
+  if (panel === null) return;
+  const hero = state.heroes.find((h) => h.id === heroId);
+  if (hero === undefined) return;
+  const wallCost = panel.querySelector('[data-role=wall-cost]');
+  if (wallCost !== null) {
+    wallCost.textContent = `Walls: ${hero.walls.squares * WALL_SQUARE.gp} GP · ${hero.walls.squares * WALL_SQUARE.days} days (250 GP / 10 days per square)`;
+  }
+  const spentTotal = panel.querySelector('[data-role=spent-total]');
+  if (spentTotal !== null) {
+    const totals = heroSpent(hero);
+    spentTotal.textContent = `Total spent: ${totals.gp} GP · ${totals.days} days`;
+  }
 }
 
 app.addEventListener(
